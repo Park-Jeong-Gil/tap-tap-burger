@@ -86,3 +86,24 @@ html.is-ingame,
 html.is-ingame body {
   overscroll-behavior: none;
 }
+
+// iOS 진동용 투명 스위치 (HapticSwitch): 버튼 전체를 덮고, 탭은 부모 버튼으로 그대로 전달
+.input-btn,
+.ingame__pass-btn,
+.main-haptics-toggle {
+  position: relative;
+}
+
+.haptic-switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  z-index: 5;
+  cursor: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

@@ -2,9 +2,10 @@
 
 // ─── 진동(햅틱) ─────────────────────────────────────
 // - 안드로이드 등: Vibration API로 상황별 강약/패턴을 다르게
-// - iOS Safari: Vibration API 미지원 → <input type="checkbox" switch> 토글 시 나는 가벼운 "톡" 진동으로 대체
-//   (iOS 18+, 세기 조절 불가 → "톡" 횟수와 간격으로 강약을 표현)
-//   사용자 터치(손을 뗀 순간)에만 확실히 동작하므로, 누르고 있는 동안 요청된 진동은 손을 뗄 때 재생한다.
+// - iOS Safari: Vibration API 미지원 → <input type="checkbox" switch> 토글 시 나는 "톡" 진동으로 대체 (세기 조절 불가)
+//   · iOS 26.5+: 손가락이 진짜 스위치를 탭할 때만 진동 → 게임 버튼마다 투명 스위치(HapticSwitch)를 덮어 탭마다 "톡"
+//   · iOS 17.4~26.4: 코드로 스위치를 눌러도 진동 → 이벤트별 "톡" 횟수 패턴을 추가로 재생
+//     (탭으로 생긴 이벤트는 첫 "톡"을 투명 스위치가 이미 냈으므로 두 번째부터 재생)
 
 export type HapticKind =
   | 'tap' // 재료 쌓기 (키보드 타건 정도)
@@ -60,7 +61,8 @@ export function isHapticsEnabled(): boolean {
 export function setHapticsEnabled(enabled: boolean) {
   localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off');
   listeners.forEach((l) => l());
-  if (enabled) haptic('clear'); // 켰을 때 바로 느낌 확인
+  // 켰을 때 바로 느낌 확인 (iOS는 토글 버튼의 투명 스위치가 직접 진동을 냄)
+  if (enabled && !isIOS()) haptic('clear');
 }
 
 export function subscribeHaptics(listener: () => void) {
@@ -70,7 +72,7 @@ export function subscribeHaptics(listener: () => void) {
   };
 }
 
-function isIOS(): boolean {
+export function isIOS(): boolean {
   if (typeof navigator === 'undefined') return false;
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -95,15 +97,16 @@ function iosTick() {
 
 let iosTimers: ReturnType<typeof setTimeout>[] = [];
 
-function playIos(delays: number[]) {
+function playIos(delays: number[], skipFirst = false) {
   // 새 진동이 오면 이전 패턴의 남은 "톡"은 취소 (연타 시 진동이 밀리지 않게)
   iosTimers.forEach(clearTimeout);
   iosTimers = [];
   let at = 0;
   delays.forEach((gap, i) => {
     at += gap;
-    if (i === 0) iosTick();
-    else iosTimers.push(setTimeout(iosTick, at));
+    if (i === 0) {
+      if (!skipFirst) iosTick();
+    } else iosTimers.push(setTimeout(iosTick, at));
   });
 }
 
@@ -118,7 +121,7 @@ function flushIos() {
   const delays = pendingIos;
   pendingIos = null;
   try {
-    playIos(delays);
+    playIos(delays, true); // 첫 "톡"은 탭한 투명 스위치가 냄
   } catch {
     // 무시
   }

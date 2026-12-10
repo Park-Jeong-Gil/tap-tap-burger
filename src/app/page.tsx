@@ -7,6 +7,7 @@ import { useLocale } from "@/providers/LocaleProvider";
 import { generateDefaultNickname } from "@/lib/gameLogic";
 import HowToPlay from "@/components/ui/HowToPlay";
 import { isHapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
+import HapticSwitch from "@/components/ui/HapticSwitch";
 
 export default function MainPage() {
   const router = useRouter();
@@ -121,6 +122,7 @@ export default function MainPage() {
         aria-pressed={hapticsOn}
       >
         {t.haptics}: <span>{hapticsOn ? t.hapticsOn : t.hapticsOff}</span>
+        <HapticSwitch always />
       </button>
 
       {/* 푸터 */}

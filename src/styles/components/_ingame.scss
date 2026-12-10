@@ -193,7 +193,8 @@
     transform: scale(0.97);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.28;
     cursor: not-allowed;
     &:active {
@@ -295,7 +296,8 @@
     transform: scale(0.96);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.28;
     cursor: not-allowed;
 

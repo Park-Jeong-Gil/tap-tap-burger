@@ -9,6 +9,7 @@ import BurgerStack from "./BurgerStack";
 import OrderPreview from "./OrderPreview";
 import { useLocale } from "@/providers/LocaleProvider";
 import { haptic } from "@/lib/haptics";
+import HapticSwitch from "@/components/ui/HapticSwitch";
 import { FEVER_WARN_SECONDS } from "@/hooks/useGameHaptics";
 
 interface InputPanelProps {
@@ -75,10 +76,14 @@ function InputBtn({
 }) {
   const hasImage = action in INGREDIENT_IMAGES;
   return (
+    // 잠김은 disabled 대신 aria-disabled로 표시:
+    // 동작은 손가락이 닿는 순간(pointerdown) 일어나고 iOS 진동 스위치는 손을 뗀 뒤 켜지는데,
+    // 그 사이(완성 직후 주문 전환 잠금 등) 진짜 disabled가 되면 진동이 빠졌음
     <button
+      type="button"
       className={`input-btn ${className}`}
       {...pressHandlers(disabled, onClick)}
-      disabled={disabled}
+      aria-disabled={disabled}
     >
       {icon && <span className="input-btn__img">{icon}</span>}
       {!icon && hasImage && (
@@ -91,6 +96,7 @@ function InputBtn({
       )}
       <span className="input-btn__label">{label}</span>
       {showKey && <kbd className="input-btn__key">{KEY_HINTS[action]}</kbd>}
+      <HapticSwitch />
     </button>
   );
 }
@@ -201,12 +207,14 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
 
           {isPlaying && firstOrder && !isFeverActive && (
             <button
+              type="button"
               className="ingame__pass-btn"
               {...pressHandlers(inputBlocked, handlePass)}
-              disabled={inputBlocked}
+              aria-disabled={inputBlocked}
             >
               <span className="ingame__pass-btn__label">{t.passBtn}{isDesktop ? " (P)" : ""}</span>
               <span className="ingame__pass-btn__cost">{t.passHpCost}</span>
+              <HapticSwitch />
             </button>
           )}
         </div>
