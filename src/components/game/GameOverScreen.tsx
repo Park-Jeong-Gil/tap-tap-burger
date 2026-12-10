@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { sfx } from '@/lib/sound';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
@@ -96,6 +97,13 @@ export default function GameOverScreen({
       cancelled = true;
     };
   }, [playerId, saveScore, mode, t.saveFailed]);
+
+  // 신기록 달성 시 팡파레 (게임 오버 효과음이 끝난 뒤)
+  useEffect(() => {
+    if (isNewRecord !== true || versusResult === 'loss') return;
+    const timer = setTimeout(() => sfx('record'), 700);
+    return () => clearTimeout(timer);
+  }, [isNewRecord, versusResult]);
 
   // 협력 모드: 팀 기록 저장이 끝나면 팀 순위 조회
   useEffect(() => {

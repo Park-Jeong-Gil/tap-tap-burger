@@ -807,23 +807,140 @@
 }
 
 // 메인: 진동 켜기/끄기
-.main-haptics-toggle {
-  align-self: center;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-family: v.$font-pixel;
-  color: v.$color-muted;
+// ─── 설정 모달 (소리·진동 / 언어 / 게임 방법) ───────────────
+.settings-list {
+  display: flex;
+  flex-direction: column;
   @include m.mobile {
-    font-size: m.vw(13);
-    margin-top: m.vw(8);
+    gap: m.vw(6);
   }
   @include m.desktop {
-    font-size: 14px;
-    margin-top: 8px;
+    gap: 6px;
+  }
+}
+
+.settings-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  font-family: v.$font-pixel;
+  color: v.$color-text;
+  background: v.$color-bg;
+  @include pb.pixel-borders($corner-size: 1, $border-size: 2px, $border-color: v.$color-border);
+  @include m.mobile {
+    padding: m.vw(10) m.vw(12);
+    font-size: m.vw(14);
+  }
+  @include m.desktop {
+    padding: 10px 12px;
+    font-size: 15px;
   }
 
-  span {
-    color: v.$color-primary;
+  &:active {
+    filter: brightness(0.92);
+  }
+}
+
+.settings-row__label {
+  flex: 1;
+  text-align: left;
+}
+
+// 켜짐/꺼짐 글자 (토글 옆 보조 표시)
+.settings-row__state {
+  color: v.$color-muted;
+  @include m.mobile {
+    font-size: m.vw(11);
+    margin-right: m.vw(8);
+  }
+  @include m.desktop {
+    font-size: 12px;
+    margin-right: 8px;
+  }
+}
+
+// ─── 픽셀 토글 스위치 ───────────────────────────────
+// 꺼짐: 회색 트랙 + 손잡이 왼쪽 / 켜짐: 초록 트랙 + 손잡이 오른쪽 (몇 칸씩 끊어 움직여 픽셀 느낌)
+.pixel-toggle {
+  position: relative;
+  flex-shrink: 0;
+  background: #c9b8a8;
+  @include pb.pixel-borders($corner-size: 1, $border-size: 2px, $border-color: v.$color-border);
+  transition: background-color 0.12s steps(2);
+  @include m.mobile {
+    width: m.vw(50);
+    height: m.vw(26);
+  }
+  @include m.desktop {
+    width: 52px;
+    height: 28px;
+  }
+
+  // 트랙 안쪽 그림자 (눌린 홈 느낌)
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.15);
+  }
+
+  &__knob {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    aspect-ratio: 1;
+    background: #fff;
+    box-shadow:
+      inset -2px -2px 0 rgba(0, 0, 0, 0.18),
+      0 0 0 2px v.$color-border;
+    transition: left 0.14s steps(4);
+  }
+
+  &--on {
+    background: v.$color-success;
+
+    // 손잡이 폭 = 트랙 높이 - 6px → 오른쪽 끝 위치 = 트랙 폭 - 트랙 높이 + 3px
+    .pixel-toggle__knob {
+      @include m.mobile {
+        left: calc(#{m.vw(50)} - #{m.vw(26)} + 3px);
+      }
+      @include m.desktop {
+        left: 27px;
+      }
+    }
+  }
+}
+
+.settings-lang {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  @include m.mobile {
+    gap: m.vw(8);
+  }
+  @include m.desktop {
+    gap: 8px;
+  }
+}
+
+.settings-content .htp-title {
+  @include m.mobile {
+    font-size: m.vw(18);
+  }
+  @include m.desktop {
+    font-size: 18px;
+  }
+}
+
+.settings-content .htp-section__title {
+  @include m.mobile {
+    font-size: m.vw(13);
   }
 }

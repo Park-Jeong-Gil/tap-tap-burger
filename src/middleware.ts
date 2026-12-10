@@ -11,10 +11,12 @@ export function middleware(request: NextRequest) {
     return response;
   }
 
-  // Vercel Geo: x-vercel-ip-country 헤더로 국가 감지
+  // 1) Vercel Geo: x-vercel-ip-country 헤더로 국가 감지 (한국 → 한글)
+  // 2) 해외/VPN/로컬 등 국가가 한국이 아니어도 기기 언어 1순위가 한국어면 한글
   const country = request.headers.get('x-vercel-ip-country');
+  const primaryLang = (request.headers.get('accept-language') ?? '').split(',')[0].trim().toLowerCase();
 
-  const locale: Locale = country === 'KR' ? 'ko' : 'en';
+  const locale: Locale = country === 'KR' || primaryLang.startsWith('ko') ? 'ko' : 'en';
 
   const response = NextResponse.next();
   response.cookies.set('locale', locale, {

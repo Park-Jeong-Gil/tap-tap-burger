@@ -8,6 +8,7 @@ import { useGameStore } from "@/stores/gameStore";
 import { useGameLoop } from "@/hooks/useGameLoop";
 import { useDocumentClass } from "@/hooks/useDocumentClass";
 import { useGameHaptics } from "@/hooks/useGameHaptics";
+import { useGameSound } from "@/hooks/useGameSound";
 import { useRealUnmount } from "@/hooks/useRealUnmount";
 import { useRematch } from "@/hooks/useRematch";
 import {
@@ -95,6 +96,7 @@ export default function CoopGamePage() {
   const { t } = useLocale();
   useDocumentClass("is-ingame");
   useGameHaptics();
+  useGameSound();
   const [role, setRole] = useState<CoopRole | null>(null);
   const [assignedKeys, setAssignedKeys] = useState<string[]>([]);
   const [guestKeys, setGuestKeys] = useState<string[]>([]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sfx } from "@/lib/sound";
 
 const STEPS = [3, 2, 1, "GO!"] as const;
 type Step = (typeof STEPS)[number];
@@ -16,6 +17,11 @@ interface CountdownScreenProps {
 
 export default function CountdownScreen({ onComplete }: CountdownScreenProps) {
   const [step, setStep] = useState(0);
+
+  // 3·2·1 "삑", GO! "삐-익"
+  useEffect(() => {
+    sfx(STEPS[step] === "GO!" ? "go" : "count");
+  }, [step]);
 
   useEffect(() => {
     const current = STEPS[step];

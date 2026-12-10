@@ -8,6 +8,7 @@ import { useKeyboard } from "@/hooks/useKeyboard";
 import { useGameLoop } from "@/hooks/useGameLoop";
 import { useDocumentClass } from "@/hooks/useDocumentClass";
 import { useGameHaptics } from "@/hooks/useGameHaptics";
+import { useGameSound } from "@/hooks/useGameSound";
 import HpBar from "@/components/game/HpBar";
 import ScoreBoard from "@/components/game/ScoreBoard";
 import InputPanel from "@/components/game/InputPanel";
@@ -127,6 +128,7 @@ export default function SingleGamePage() {
   useGameLoop(entered && !countingDown && !resuming);
   useDocumentClass("is-ingame");
   useGameHaptics();
+  useGameSound();
   useKeyboard({ enabled: status === "playing" });
 
   if (!entered) return <div className="ingame" />;

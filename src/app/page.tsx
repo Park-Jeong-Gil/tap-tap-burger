@@ -1,24 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useLocale } from "@/providers/LocaleProvider";
 import { generateDefaultNickname } from "@/lib/gameLogic";
-import HowToPlay from "@/components/ui/HowToPlay";
-import { isHapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
-import HapticSwitch from "@/components/ui/HapticSwitch";
+import SettingsModal from "@/components/ui/SettingsModal";
 
 export default function MainPage() {
   const router = useRouter();
   const { t } = useLocale();
   const { nickname, setNickname, initSession, saveNickname, isInitialized } =
     usePlayerStore();
-  const [showHtp, setShowHtp] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [inputValue, setInputValue] = useState("");
   // 사용자가 직접 입력하기 시작했으면 서버에서 받아온 닉네임으로 덮어쓰지 않음 (첫 로딩이 느릴 때)
   const editedRef = useRef(false);
-  const hapticsOn = useSyncExternalStore(subscribeHaptics, isHapticsEnabled, () => true);
 
   useEffect(() => {
     initSession();
@@ -108,22 +105,11 @@ export default function MainPage() {
         </button>
         <button
           className="btn btn--flat btn--how"
-          onClick={() => setShowHtp(true)}
+          onClick={() => setShowSettings(true)}
         >
-          {t.btnHowToPlay}
+          {t.btnSettings}
         </button>
       </nav>
-
-      {/* 진동 설정 */}
-      <button
-        type="button"
-        className="main-haptics-toggle"
-        onClick={() => setHapticsEnabled(!hapticsOn)}
-        aria-pressed={hapticsOn}
-      >
-        {t.haptics}: <span>{hapticsOn ? t.hapticsOn : t.hapticsOff}</span>
-        <HapticSwitch always />
-      </button>
 
       {/* 푸터 */}
       <p className="main-footer">
@@ -131,7 +117,7 @@ export default function MainPage() {
             <a href="https://girgir.dev" target="_blank" rel="noopener noreferrer">girgir</a> */}
         © 2026 by girgir. All rights reserved.
       </p>
-      {showHtp && <HowToPlay onClose={() => setShowHtp(false)} />}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </main>
   );
 }

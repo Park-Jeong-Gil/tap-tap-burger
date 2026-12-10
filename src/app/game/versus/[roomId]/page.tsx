@@ -8,6 +8,7 @@ import { useGameStore } from "@/stores/gameStore";
 import { useGameLoop } from "@/hooks/useGameLoop";
 import { useDocumentClass } from "@/hooks/useDocumentClass";
 import { useGameHaptics } from "@/hooks/useGameHaptics";
+import { useGameSound } from "@/hooks/useGameSound";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useRealUnmount } from "@/hooks/useRealUnmount";
 import { useRematch } from "@/hooks/useRematch";
@@ -150,6 +151,7 @@ export default function VersusGamePage() {
   const { t } = useLocale();
   useDocumentClass("is-ingame");
   useGameHaptics();
+  useGameSound();
   const [opponent, setOpponent] = useState<OpponentState>({
     hp: HP_INIT,
     queueCount: 3,
