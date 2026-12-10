@@ -73,6 +73,12 @@ export const DIFFICULTY_TIERS: { minOrders: number; tier: DifficultyTier }[] = [
   }, // 지옥
 ];
 
+// ─── 대전 모드 난이도: 경과 시간 기반 ─────────────────
+// 대전에서 주문 순번 기반 난이도를 쓰면 빨리 클리어할수록 HP 감소가 빨라져
+// 아무것도 안 하는 쪽이 유리해지는 역전 현상이 생김 → 두 사람이 같은 시간표로 어려워지도록 시간 기준 사용.
+// DIFFICULTY_TIERS[i]가 VERSUS_TIER_SECONDS[i]초부터 적용된다.
+export const VERSUS_TIER_SECONDS = [0, 25, 50, 75, 100, 120, 140, 160, 180];
+
 // ─── 재료 ─────────────────────────────────────────────
 export const INGREDIENTS: Ingredient[] = [
   "patty",
@@ -130,3 +136,5 @@ export const FEVER_TIMEOUT_GRACE_SECONDS = 0.3;
 export const SESSION_STORAGE_KEY = "ttb_session_id";
 export const NICKNAME_STORAGE_KEY = "ttb_nickname";
 export const ACTIVE_ROOM_STORAGE_KEY = "ttb_active_room";
+// 다시 하기로 내가 만든 방 (DB에 host_player_id가 없는 경우의 방장 판별용)
+export const HOSTED_ROOM_SESSION_KEY = "ttb_hosted_room";

@@ -1,12 +1,15 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
+import { useLocale } from '@/providers/LocaleProvider';
+import { fmt } from '@/lib/translations';
 
 interface AttackSentBannerProps {
   attackInfo: { id: number; count: number; type: "combo" | "fever_delta" } | null;
 }
 
 export default function AttackSentBanner({ attackInfo }: AttackSentBannerProps) {
+  const { t } = useLocale();
   return (
     <div className="attack-sent-wrap">
       <AnimatePresence>
@@ -34,8 +37,8 @@ export default function AttackSentBanner({ attackInfo }: AttackSentBannerProps) 
             <span className="attack-sent-banner__bolt">⚡</span>
             <span className="attack-sent-banner__text">
               {attackInfo.type === "fever_delta"
-                ? `FEVER LEAD +${attackInfo.count}`
-                : `${attackInfo.count} COMBO ATTACK!`}
+                ? fmt(t.feverAttackSent, attackInfo.count)
+                : fmt(t.comboAttackSent, attackInfo.count)}
             </span>
           </motion.div>
         )}

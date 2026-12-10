@@ -11,7 +11,8 @@ import { useLocale } from "@/providers/LocaleProvider";
 
 interface InputPanelProps {
   allowedActions?: string[];
-  onAction?: (action: string) => void;
+  // 지정 시 store 액션 대신 이 함수로 입력을 위임 (협동 모드: 호스트 시뮬레이션 / 게스트 전송)
+  dispatch?: (action: string) => void;
 }
 
 const KEY_HINTS: Record<string, string> = {
@@ -74,7 +75,7 @@ function InputBtn({
   );
 }
 
-export default function InputPanel({ allowedActions, onAction }: InputPanelProps) {
+export default function InputPanel({ allowedActions, dispatch }: InputPanelProps) {
   const { t } = useLocale();
   const addIngredient = useGameStore((s) => s.addIngredient);
   const clearBurger = useGameStore((s) => s.clearBurger);
@@ -117,10 +118,18 @@ export default function InputPanel({ allowedActions, onAction }: InputPanelProps
 
   const handleAction = (action: string | Ingredient) => {
     if (status !== "playing" || !isAllowed(action as string)) return;
+    if (dispatch) {
+      dispatch(action as string);
+      return;
+    }
     if (action === "cancel") clearBurger();
     else if (action === "submit") submitBurger();
     else addIngredient(action as Ingredient);
-    onAction?.(action as string);
+  };
+
+  const handlePass = () => {
+    if (dispatch) dispatch("pass");
+    else passOrder();
   };
 
   return (
@@ -158,10 +167,10 @@ export default function InputPanel({ allowedActions, onAction }: InputPanelProps
           {isPlaying && firstOrder && !isFeverActive && (
             <button
               className="ingame__pass-btn"
-              onClick={() => { passOrder(); onAction?.("pass"); }}
+              onClick={handlePass}
               disabled={inputBlocked}
             >
-              <span className="ingame__pass-btn__label">{t.passBtn}</span>
+              <span className="ingame__pass-btn__label">{t.passBtn}{isDesktop ? " (P)" : ""}</span>
               <span className="ingame__pass-btn__cost">{t.passHpCost}</span>
             </button>
           )}

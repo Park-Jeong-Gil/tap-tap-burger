@@ -3,8 +3,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/stores/gameStore';
+import { useLocale } from '@/providers/LocaleProvider';
+import { fmt } from '@/lib/translations';
 
 export default function AttackReceivedOverlay() {
+  const { t } = useLocale();
   const attackReceivedFlashCount = useGameStore((s) => s.attackReceivedFlashCount);
   const attackReceivedCount = useGameStore((s) => s.attackReceivedCount);
   const attackReceivedType = useGameStore((s) => s.attackReceivedType);
@@ -65,8 +68,8 @@ export default function AttackReceivedOverlay() {
             <span className="attack-received-label__icon">⚠</span>
             <span className="attack-received-label__text">
               {attackReceivedType === 'fever_delta'
-                ? `FEVER LEAD +${count}`
-                : `+${count} ORDERS ADDED!`}
+                ? fmt(t.feverLeadReceived, count)
+                : fmt(t.attackReceived, count)}
             </span>
           </motion.div>
         </>

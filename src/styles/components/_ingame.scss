@@ -1739,3 +1739,128 @@
     }
   }
 }
+
+// ─── 멀티 모드 보조 UI ──────────────────────────────
+// 게임 중 나가기 버튼 (오버레이보다 아래 z-index)
+.ingame__exit-btn {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: 8px;
+  z-index: 20;
+  border: none;
+  cursor: pointer;
+  font-family: v.$font-pixel;
+  color: v.$color-muted;
+  background: transparent;
+  text-decoration: underline;
+  @include m.mobile {
+    font-size: m.vw(12);
+    padding: m.vw(4) m.vw(6);
+  }
+  @include m.desktop {
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+}
+
+// 협동 모드: 내 담당 재료 안내
+.coop-keys-hint {
+  flex-shrink: 0;
+  font-family: v.$font-pixel;
+  color: v.$color-muted;
+  text-align: center;
+  margin: 0;
+  @include m.mobile {
+    font-size: m.vw(11);
+    padding: 0 m.vw(12) m.vw(4);
+  }
+  @include m.desktop {
+    font-size: 12px;
+    padding: 0 12px 4px;
+  }
+}
+
+// 카운트다운 오버레이 안의 안내 문구 (대기/결과 확인 중)
+.countdown-number--message {
+  animation: none;
+  text-align: center;
+  padding: 0 16px;
+  @include m.mobile {
+    font-size: m.vw(22);
+  }
+  @include m.desktop {
+    font-size: 26px;
+  }
+}
+
+// 대전 결과: 나 vs 상대
+.gameover-versus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-top: 1px dashed #ffffff40;
+  @include m.mobile {
+    gap: m.vw(6);
+    padding-top: m.vw(10);
+    font-size: m.vw(15);
+  }
+  @include m.desktop {
+    gap: 6px;
+    padding-top: 10px;
+    font-size: 17px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  small {
+    color: #bdbdbd;
+    font-size: 0.8em;
+  }
+}
+
+// 대전 상대 패널: 좁은 화면에서 긴 닉네임 말줄임
+.versus-opponent {
+  min-width: 0;
+
+  .versus-opponent__name {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 30%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .versus-opponent__score {
+    min-width: 0;
+  }
+}
+
+// 짧은 대기(수백 ms)에는 보이지 않도록 지연 표시
+.countdown-overlay--delayed {
+  animation: fade-in 0.25s ease-out 0.5s both;
+}
+
+.coop-keys-hint--warn {
+  color: v.$color-danger;
+  animation: ingame-hint-shake 0.3s ease-out;
+}
+
+@keyframes ingame-hint-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.gameover-overlay {
+  word-break: keep-all;
+}
+
+.gameover-rematch-hint {
+  font-family: v.$font-pixel;
+  color: #f5c842;
+  margin: 0;
+  text-align: center;
+}

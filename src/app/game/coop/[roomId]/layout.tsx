@@ -17,7 +17,7 @@ export async function generateMetadata({
 
   const description =
     locale === 'ko'
-      ? `${hostNickname}님이 당신에게 협동을 요청합니다.`
+      ? `${hostNickname}님이 당신에게 협력을 요청합니다.`
       : `${hostNickname} is inviting you to co-op!`;
 
   return {

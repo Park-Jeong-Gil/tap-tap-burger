@@ -14,10 +14,27 @@ const fadeUp = {
 
 interface GameOverScreenProps {
   versusResult?: 'win' | 'loss';
-  allowZeroScoreSave?: boolean;
+  notice?: string; // 예: 상대/파트너 연결 끊김 안내
+  // 멀티 모드: 다시 하기 (새 방 생성/초대 수락)
+  rematch?: {
+    onRequest: () => void;
+    busy: boolean;
+    partnerWants: boolean;
+    failed: boolean;
+  };
+  // 대전 모드: 나 vs 상대 기록 비교
+  versusStats?: {
+    me: { score: number; clearedCount: number };
+    opponent: { name: string; score: number; clearedCount: number };
+  };
 }
 
-export default function GameOverScreen({ versusResult, allowZeroScoreSave = false }: GameOverScreenProps) {
+export default function GameOverScreen({
+  versusResult,
+  notice,
+  versusStats,
+  rematch,
+}: GameOverScreenProps) {
   const { t } = useLocale();
   const router = useRouter();
   const score = useGameStore((s) => s.score);
@@ -34,7 +51,7 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
 
     let cancelled = false;
     const runSave = async () => {
-      const first = await saveScore(playerId, { allowZeroScore: allowZeroScoreSave });
+      const first = await saveScore(playerId);
       if (cancelled) return;
 
       if (first.reason === 'saved') {
@@ -46,7 +63,7 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
         return;
       }
 
-      const second = await saveScore(playerId, { allowZeroScore: allowZeroScoreSave });
+      const second = await saveScore(playerId);
       if (cancelled) return;
 
       if (second.reason === 'saved') {
@@ -61,7 +78,7 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
     return () => {
       cancelled = true;
     };
-  }, [allowZeroScoreSave, playerId, saveScore, t.saveFailed]);
+  }, [playerId, saveScore, t.saveFailed]);
 
   const handleRestart = () => {
     // Single restart: reset to idle so the page's countdown flow runs again.
@@ -88,7 +105,7 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 22, delay: 0.05 }}
       >
-        {versusResult === 'win' ? t.victory : versusResult === 'loss' ? t.defeat : 'GAME OVER'}
+        {versusResult === 'win' ? t.victory : versusResult === 'loss' ? t.defeat : t.gameOverTitle}
       </motion.h2>
 
       {/* Stats: stagger */}
@@ -99,12 +116,35 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
         transition={{ staggerChildren: 0.14, delayChildren: 0.32 }}
       >
         <motion.p variants={fadeUp} transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
-          SCORE <span>{score.toLocaleString()}</span>
+          {t.scoreLabel} <span>{score.toLocaleString()}</span>
         </motion.p>
         <motion.p variants={fadeUp} transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
-          MAX COMBO <span>{maxCombo}x</span>
+          {t.maxComboLabel} <span>{maxCombo}x</span>
         </motion.p>
-        {isNewRecord === true && (
+        {versusStats && (
+          <motion.div
+            variants={fadeUp}
+            transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+            className="gameover-versus"
+          >
+            <p>
+              {t.you} <span>{versusStats.me.score.toLocaleString()}</span>
+              <small>
+                {' '}
+                ✓ {versusStats.me.clearedCount} {t.clearsLabel}
+              </small>
+            </p>
+            <p>
+              {versusStats.opponent.name}{' '}
+              <span>{versusStats.opponent.score.toLocaleString()}</span>
+              <small>
+                {' '}
+                ✓ {versusStats.opponent.clearedCount} {t.clearsLabel}
+              </small>
+            </p>
+          </motion.div>
+        )}
+        {isNewRecord === true && versusResult !== 'loss' && (
           <motion.p
             variants={fadeUp}
             transition={{ type: 'spring', stiffness: 380, damping: 24 }}
@@ -114,6 +154,22 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
           </motion.p>
         )}
       </motion.div>
+
+      {notice && (
+        <motion.p
+          className="gameover-toast"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+        >
+          {notice}
+        </motion.p>
+      )}
+
+      {rematch?.partnerWants && !rematch.busy && (
+        <p className="gameover-rematch-hint">{t.partnerWantsRematch}</p>
+      )}
+      {rematch?.failed && <p className="gameover-toast">{t.rematchFailed}</p>}
 
       {toastMessage && (
         <motion.p
@@ -131,11 +187,24 @@ export default function GameOverScreen({ versusResult, allowZeroScoreSave = fals
         className="gameover-actions"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.72, duration: 0.3, ease: 'easeOut' }}
+        transition={{ delay: 0.35, duration: 0.25, ease: 'easeOut' }}
       >
         {mode !== 'versus' && mode !== 'coop' && (
           <button className="btn btn--primary" onClick={handleRestart}>
             {t.retry}
+          </button>
+        )}
+        {rematch && (
+          <button
+            className="btn btn--primary"
+            onClick={rematch.onRequest}
+            disabled={rematch.busy}
+          >
+            {rematch.busy
+              ? t.rematchPreparing
+              : rematch.partnerWants
+                ? t.rematchAccept
+                : t.rematch}
           </button>
         )}
         <button className="btn btn--ghost" onClick={handleHome}>

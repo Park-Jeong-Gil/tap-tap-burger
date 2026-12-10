@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import type { Ingredient, Order, GameStatus, GameMode } from '@/types';
+import type { Ingredient, Order, GameStatus, GameMode, DifficultyTier } from '@/types';
 import {
   HP_MAX,
   HP_INIT,
@@ -22,12 +22,19 @@ import {
   getClearJudgement,
   calcScore,
   getDifficulty,
+  getDifficultyByTime,
 } from '@/lib/gameLogic';
-import { upsertScore, getBestScore } from '@/lib/supabase';
+import { upsertScore } from '@/lib/supabase';
 
 const INITIAL_ORDER_COUNT = 3;
 
-interface GameState {
+// 대전은 경과 시간 기반, 그 외는 주문 순번 기반 난이도
+function tierFor(mode: GameMode, orderCounter: number, playTime: number): DifficultyTier {
+  return mode === 'versus' ? getDifficultyByTime(playTime) : getDifficulty(orderCounter);
+}
+const MAX_ATTACK_COUNT = 6;
+
+export interface GameState {
   status: GameStatus;
   hp: number;
   score: number;
@@ -63,6 +70,13 @@ interface GameState {
   feverResultSeq: number;
   lastWasFeverClear: boolean;
 
+  // 제출 이벤트 카운터 (협동 모드 스냅샷 동기화 시 제출 연출을 1회만 재생하기 위함)
+  submitSeq: number;
+  // 게임 진행 시간(초) — 대전 난이도 계산용
+  playTime: number;
+  // 게임 시작 전(카운트다운 중) 도착한 공격 — startGame 시 적용
+  queuedAttacks: { count: number; attackType: 'combo' | 'fever_delta' }[];
+
   // actions
   startGame: (mode?: GameMode) => void;
   resetGame: () => void;
@@ -72,7 +86,7 @@ interface GameState {
   submitBurger: () => void;
   passOrder: () => void;
   tick: (delta: number) => void;
-  saveScore: (playerId: string, options?: { allowZeroScore?: boolean }) => Promise<SaveScoreResult>;
+  saveScore: (playerId: string) => Promise<SaveScoreResult>;
   addOrdersFromAttack: (count: number, attackType?: 'combo' | 'fever_delta') => void;
   forceGameOver: () => void;
   clearFlash: () => void;
@@ -88,11 +102,11 @@ export interface SaveScoreResult {
 function createInitialOrders(
   count: number,
   maxIngredients?: number,
-  useSeed = false,
+  tier?: DifficultyTier,
 ): { orders: Order[]; counter: number } {
   const orders: Order[] = [];
   for (let i = 0; i < count; i++) {
-    orders.push(generateOrder(i, undefined, maxIngredients, useSeed ? i : undefined));
+    orders.push(generateOrder(i, undefined, maxIngredients, undefined, tier));
   }
   return { orders, counter: count };
 }
@@ -120,13 +134,12 @@ function makeNextOrder(params: {
   pendingFeverOrder: boolean;
   feverCycleCounter: number;
   maxIngredients?: number;
-  useSeed?: boolean;
+  tier?: DifficultyTier;
 }) {
-  const { orderCounter, pendingFeverOrder, feverCycleCounter, maxIngredients, useSeed = false } = params;
-  const seed = useSeed ? orderCounter : undefined;
+  const { orderCounter, pendingFeverOrder, feverCycleCounter, maxIngredients, tier } = params;
   if (pendingFeverOrder) {
     return {
-      order: generateFeverOrder(orderCounter, feverCycleCounter + 1, seed),
+      order: generateFeverOrder(orderCounter, feverCycleCounter + 1),
       nextOrderCounter: orderCounter + 1,
       nextPendingFeverOrder: false,
       nextFeverCycleCounter: feverCycleCounter + 1,
@@ -134,7 +147,7 @@ function makeNextOrder(params: {
   }
 
   return {
-    order: generateOrder(orderCounter, undefined, maxIngredients, seed),
+    order: generateOrder(orderCounter, undefined, maxIngredients, undefined, tier),
     nextOrderCounter: orderCounter + 1,
     nextPendingFeverOrder: false,
     nextFeverCycleCounter: feverCycleCounter,
@@ -174,10 +187,18 @@ export const useGameStore = create<GameState>((set, get) => ({
   lastFeverResultCycle: 0,
   feverResultSeq: 0,
   lastWasFeverClear: false,
+  submitSeq: 0,
+  queuedAttacks: [],
+  playTime: 0,
 
   startGame: (mode = 'single') => {
+    const queued = mode === 'versus' ? get().queuedAttacks : [];
     const maxIng = mode !== 'single' ? MULTI_MAX_INGREDIENTS : undefined;
-    const { orders, counter } = createInitialOrders(INITIAL_ORDER_COUNT, maxIng, mode === 'coop');
+    const { orders, counter } = createInitialOrders(
+      INITIAL_ORDER_COUNT,
+      maxIng,
+      mode === 'versus' ? getDifficultyByTime(0) : undefined,
+    );
     set({
       status: 'playing',
       hp: HP_INIT,
@@ -211,7 +232,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       lastFeverResultCycle: 0,
       feverResultSeq: 0,
       lastWasFeverClear: false,
+      submitSeq: 0,
+      queuedAttacks: [],
+      playTime: 0,
     });
+    for (const attack of queued) {
+      get().addOrdersFromAttack(attack.count, attack.attackType);
+    }
   },
 
   resetGame: () => {
@@ -247,6 +274,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       lastFeverResultCycle: 0,
       feverResultSeq: 0,
       lastWasFeverClear: false,
+      submitSeq: 0,
+      queuedAttacks: [],
+      playTime: 0,
     });
   },
 
@@ -301,7 +331,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const targetOrder = orders[0];
     const maxIng = mode !== 'single' ? MULTI_MAX_INGREDIENTS : undefined;
-    const useSeed = mode === 'coop';
 
     if (targetOrder.type === 'fever') {
       const feverStack = currentBurger.length;
@@ -313,7 +342,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         pendingFeverOrder,
         feverCycleCounter,
         maxIngredients: maxIng,
-        useSeed,
+        tier: tierFor(mode, orderCounter, get().playTime),
       });
       const newOrders = [...remaining, next.order];
       const feverState = getActiveFeverState(newOrders, []);
@@ -328,6 +357,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         orderCounter: next.nextOrderCounter,
         clearedCount: clearedCount + 1,
         submitFlash: 'correct',
+        submitSeq: get().submitSeq + 1,
         lastScoreGain: points,
         lastComboOnSubmit: 0,
         lastClearJudgement: 'perfect',
@@ -352,6 +382,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         currentBurger: [],
         combo: 0,
         submitFlash: 'wrong',
+        submitSeq: get().submitSeq + 1,
         status: newHp <= 0 ? 'gameover' : 'playing',
         wrongFlashCount: get().wrongFlashCount + 1,
         lastScoreGain: 0,
@@ -384,7 +415,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       pendingFeverOrder: nextPendingFeverOrder,
       feverCycleCounter,
       maxIngredients: maxIng,
-      useSeed,
+      tier: tierFor(mode, orderCounter, get().playTime),
     });
     const newOrders = [...remaining, next.order];
     const feverState = getActiveFeverState(newOrders, []);
@@ -400,6 +431,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       orderCounter: next.nextOrderCounter,
       clearedCount: newClearedCount,
       submitFlash: 'correct',
+      submitSeq: get().submitSeq + 1,
       lastScoreGain: points,
       lastComboOnSubmit: wasCombo ? newCombo : 0,
       lastClearJudgement: clearJudgement,
@@ -433,14 +465,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     const newHp = Math.max(0, hp + HP_DELTA.orderPass);
     const remaining = orders.slice(1);
     const maxIng = mode !== 'single' ? MULTI_MAX_INGREDIENTS : undefined;
-    const useSeed = mode === 'coop';
 
     const next = makeNextOrder({
       orderCounter,
       pendingFeverOrder,
       feverCycleCounter,
       maxIngredients: maxIng,
-      useSeed,
+      tier: tierFor(mode, orderCounter, get().playTime),
     });
 
     const newOrders = [...remaining, next.order];
@@ -481,7 +512,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     let pendingFeverOrder = startPendingFever;
     let feverCycleCounter = startFeverCycle;
 
-    const diff = getDifficulty(orderCounter);
+    const newPlayTime = get().playTime + delta;
+    const diff = tierFor(mode, orderCounter, newPlayTime);
     let newHp = hp - diff.hpDrainPerSec * delta;
 
     const active = orders[0];
@@ -508,14 +540,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     newHp = Math.max(0, newHp);
 
     const maxIng = mode !== 'single' ? MULTI_MAX_INGREDIENTS : undefined;
-    const useSeed = mode === 'coop';
     if (timedOut) {
       const next = makeNextOrder({
         orderCounter,
         pendingFeverOrder,
         feverCycleCounter,
         maxIngredients: maxIng,
-        useSeed,
+        tier: tierFor(mode, orderCounter, newPlayTime),
       });
       queueOrders.push(next.order);
       orderCounter = next.nextOrderCounter;
@@ -529,6 +560,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     set({
       hp: newHp,
+      playTime: newPlayTime,
       orders: queueOrders,
       orderCounter,
       pendingFeverOrder,
@@ -559,7 +591,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
   },
 
-  saveScore: async (playerId: string, options?: { allowZeroScore?: boolean }) => {
+  saveScore: async (playerId: string) => {
     const { score, maxCombo, mode } = get();
     if (mode === 'coop') {
       return {
@@ -569,7 +601,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
     }
 
-    if (mode !== 'single' && score <= 0 && !options?.allowZeroScore) {
+    // 멀티 모드 0점 기록은 리더보드에 남기지 않음 (상대 이탈로 인한 0점 승리 포함)
+    if (mode !== 'single' && score <= 0) {
       return {
         saved: false,
         isNewRecord: false,
@@ -578,8 +611,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
 
     try {
-      const prev = await getBestScore(playerId, mode);
-      await upsertScore(playerId, mode, score, maxCombo);
+      const prev = await upsertScore(playerId, mode, score, maxCombo);
       return {
         saved: true,
         isNewRecord: prev === null || score > prev,
@@ -603,9 +635,19 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  addOrdersFromAttack: (count: number, attackType: 'combo' | 'fever_delta' = 'combo') => {
-    const { orders, orderCounter } = get();
-    if (orders.length === 0 || count <= 0) return;
+  addOrdersFromAttack: (rawCount: number, attackType: 'combo' | 'fever_delta' = 'combo') => {
+    // 네트워크로 받은 값이므로 범위 검증 (NaN/거대값 방지)
+    const count = Math.min(MAX_ATTACK_COUNT, Math.floor(Number(rawCount)));
+    if (!Number.isFinite(count) || count <= 0) return;
+
+    const { status, orders, orderCounter, queuedAttacks } = get();
+    if (status !== 'playing' || orders.length === 0) {
+      // 상대가 먼저 시작한 경우(카운트다운 중) — 게임 시작 시 적용
+      if (status === 'idle' && queuedAttacks.length < 10) {
+        set({ queuedAttacks: [...queuedAttacks, { count, attackType }] });
+      }
+      return;
+    }
 
     const lastNormalIdx = [...orders].reverse().findIndex((o) => o.type === 'normal');
     if (lastNormalIdx < 0) return;
@@ -615,7 +657,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const extra: Ingredient[] = Array.from({ length: count }, () =>
       INGREDIENTS[Math.floor(Math.random() * INGREDIENTS.length)],
     );
-    const extraTime = count * BASE_SECONDS_PER_INGREDIENT * getDifficulty(orderCounter).timerMultiplier;
+    const extraTime =
+      count * BASE_SECONDS_PER_INGREDIENT * tierFor(get().mode, orderCounter, get().playTime).timerMultiplier;
 
     const newOrders = [...orders];
     newOrders[idx] = {

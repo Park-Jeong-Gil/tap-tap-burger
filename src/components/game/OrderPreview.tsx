@@ -39,27 +39,42 @@ export default function OrderPreview({
 
   // 재료가 바뀔 때마다 food가 ingame__order-col 영역을 넘으면 너비를 줄여서 축소
   // ingame__order-col은 flex:1 in wrapper → definite height → 측정 기준으로 사용 가능
+  // 화면 크기 변경(회전/창 크기 조절) 시에도 다시 계산 — 이전 축소값이 남아 극소화되는 문제 방지
   useEffect(() => {
-    const container = containerRef.current;
-    const food = foodRef.current;
-    if (!container || !food) return;
+    const fit = () => {
+      const container = containerRef.current;
+      const food = foodRef.current;
+      if (!container || !food) return;
 
-    food.style.width = "100%";
-    food.style.margin = "";
+      food.style.width = "100%";
+      food.style.margin = "";
 
-    const orderCol = container.closest(".ingame__order-col");
-    if (!orderCol) return;
+      const orderCol = container.closest(".ingame__order-col");
+      if (!orderCol) return;
 
-    const columnBottom = orderCol.getBoundingClientRect().bottom;
-    const foodTop = food.getBoundingClientRect().top;
-    const availableH = columnBottom - foodTop;
-    const naturalH = food.scrollHeight;
+      const columnBottom = orderCol.getBoundingClientRect().bottom;
+      const foodTop = food.getBoundingClientRect().top;
+      const availableH = columnBottom - foodTop;
+      const naturalH = food.scrollHeight;
 
-    if (naturalH > availableH && availableH > 0) {
-      const scale = availableH / naturalH;
-      food.style.width = `${scale * 100}%`;
-      food.style.margin = "0 auto";
-    }
+      if (naturalH > availableH && availableH > 0) {
+        const scale = availableH / naturalH;
+        food.style.width = `${scale * 100}%`;
+        food.style.margin = "0 auto";
+      }
+    };
+
+    fit();
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+    };
   }, [order.ingredients, order.type]);
 
   return (

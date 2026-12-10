@@ -1,14 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useRoomStore } from "@/stores/roomStore";
-import { useLobbyRoom } from "@/hooks/useRoom";
-import { getRoomInfo, getRoomPlayers, leaveRoom, leaveRoomBeacon } from "@/lib/supabase";
+import { useLobbyRoom, useLobbyExpiry } from "@/hooks/useRoom";
+import { useRealUnmount } from "@/hooks/useRealUnmount";
+import {
+  getRoomInfo,
+  getRoomPlayers,
+  joinRoom,
+  ensureRoomMembership,
+  leaveRoom,
+  leaveRoomBeacon,
+  finishRoom,
+} from "@/lib/supabase";
+import RoomLobby, { InviteLink } from "@/components/game/RoomLobby";
 import { ACTIVE_ROOM_STORAGE_KEY } from "@/lib/constants";
 import type { GameMode } from "@/types";
 import { useLocale } from "@/providers/LocaleProvider";
+
+const noopSubscribe = () => () => {};
 
 export default function MultiHubPage() {
   const router = useRouter();
@@ -28,13 +40,25 @@ export default function MultiHubPage() {
   } = useRoomStore();
   const { t } = useLocale();
   const [creating, setCreating] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  // 새로고침 복원 중에는 모드 선택 화면이 깜빡이지 않도록 로딩 표시
+  const hasSavedRoom = useSyncExternalStore(
+    noopSubscribe,
+    () => localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY) !== null,
+    () => false,
+  );
+  const [restoreDone, setRestoreDone] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode | null>(null);
   const roomStatusRef = useRef(roomStatus);
+  const roomIdRef = useRef(roomId);
+  const playerIdRef = useRef(playerId);
+  const aliveRef = useRef(true);
 
   useEffect(() => {
     roomStatusRef.current = roomStatus;
-  }, [roomStatus]);
+    roomIdRef.current = roomId;
+    playerIdRef.current = playerId;
+  }, [roomStatus, roomId, playerId]);
 
   useEffect(() => {
     initSession();
@@ -42,25 +66,43 @@ export default function MultiHubPage() {
 
   // Restore on refresh: if there's an active room in localStorage, restore state from DB
   useEffect(() => {
-    if (!isInitialized || roomId) return;
+    if (!isInitialized || !playerId || roomId) return;
     const saved = localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
     if (!saved) return;
-    const { roomId: savedRoomId, mode } = JSON.parse(saved) as {
-      roomId: string;
-      mode: GameMode;
-    };
     const restore = async () => {
+      let parsed: { roomId: string; mode: GameMode };
+      try {
+        parsed = JSON.parse(saved) as { roomId: string; mode: GameMode };
+      } catch {
+        localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+        return;
+      }
+      const { roomId: savedRoomId, mode } = parsed;
       const room = await getRoomInfo(savedRoomId);
       if (!room || room.status !== "waiting") {
+        localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+        return;
+      }
+      // 새로고침 시 pagehide의 leave beacon이 내 참가 행을 지웠으므로 다시 참가
+      // (이미 참가 중이면 RPC가 already_joined 반환)
+      try {
+        await joinRoom(savedRoomId, playerId);
+      } catch {
         localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
         return;
       }
       const roomPlayers = await getRoomPlayers(savedRoomId);
       restoreHostRoom(savedRoomId, mode, roomPlayers);
       setSelectedMode(mode);
+
+      // leave beacon이 재참가보다 늦게 도착한 경우 대비 → 한 번 더 확인
+      setTimeout(() => {
+        if (!aliveRef.current || roomStatusRef.current !== "waiting") return;
+        ensureRoomMembership(savedRoomId, playerId).catch(() => {});
+      }, 1500);
     };
-    restore();
-  }, [isInitialized, roomId, restoreHostRoom]);
+    restore().finally(() => setRestoreDone(true));
+  }, [isInitialized, playerId, roomId, restoreHostRoom]);
 
   // Host starts game → navigate to game page
   useEffect(() => {
@@ -70,7 +112,12 @@ export default function MultiHubPage() {
   }, [roomStatus, roomId, selectedMode, router]);
 
   // Realtime lobby sync
-  useLobbyRoom(roomId ?? "");
+  const { notifyStarted, notifyHostLeft } = useLobbyRoom(roomId ?? "");
+
+  // 대기실 만료 (서버 created_at 기준)
+  useLobbyExpiry(roomId ?? "", playerId, Boolean(roomId) && roomStatus === "waiting", () =>
+    setRoomStatus("finished"),
+  );
 
   // Also sync room status immediately when navigating back to lobby
   useEffect(() => {
@@ -96,12 +143,19 @@ export default function MultiHubPage() {
     return () => {
       window.removeEventListener("beforeunload", leaveWaitingRoom);
       window.removeEventListener("pagehide", leaveWaitingRoom);
-      if (roomStatusRef.current === "waiting") {
-        leaveRoom(roomId, playerId).catch(() => {});
-        leaveRoomBeacon(roomId, playerId);
-      }
     };
   }, [roomId, playerId]);
+
+  // 실제 언마운트(SPA 이동) 시 대기실 이탈 (StrictMode 가짜 언마운트에서는 실행 안 함)
+  useRealUnmount(() => {
+    aliveRef.current = false;
+    const rid = roomIdRef.current;
+    const pid = playerIdRef.current;
+    if (rid && pid && roomStatusRef.current === "waiting") {
+      leaveRoom(rid, pid).catch(() => {});
+      leaveRoomBeacon(rid, pid);
+    }
+  });
 
   const handleCreate = async (mode: GameMode) => {
     if (!playerId || !isInitialized) return;
@@ -109,18 +163,21 @@ export default function MultiHubPage() {
     try {
       const newRoomId = await createAndJoin(mode, playerId, nickname);
       setSelectedMode(mode);
-      const url = `${window.location.origin}/game/${mode}/${newRoomId}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 3000);
-      } catch {
-        // HTTP 환경 또는 브라우저 미지원 시 clipboard API 없음 — 방 생성은 정상 완료
-      }
+      // 자동 복사 시도 (iOS Safari 등은 비동기 작업 뒤 복사를 막을 수 있음 → 실패 시 안내 + 링크 직접 노출)
+      await copyInviteLink(`${window.location.origin}/game/${mode}/${newRoomId}`);
     } finally {
       setCreating(false);
     }
   };
+
+  async function copyInviteLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+  }
 
   const handleReady = async () => {
     if (!roomId || !playerId) return;
@@ -131,6 +188,7 @@ export default function MultiHubPage() {
     if (!roomId || !playerId) return;
     try {
       await startGame(roomId, playerId);
+      notifyStarted();
     } catch (error) {
       const code = (error as Error & { code?: string }).code ?? (error as Error).message;
       if (code === "expired") {
@@ -141,9 +199,6 @@ export default function MultiHubPage() {
     }
   };
 
-  const allReady = players.length >= 2 && players.every((p) => p.ready);
-  const myEntry = players.find((p) => p.playerId === playerId);
-  const myReady = myEntry?.ready ?? false;
 
   // When joining as a participant (roomId comes from URL)
   // → handled directly in /game/coop/[roomId] or /game/versus/[roomId]
@@ -184,107 +239,56 @@ export default function MultiHubPage() {
         : displayMode === "versus"
           ? t.versusLobby
           : t.multiLobby;
+    const inviteUrl =
+      typeof window !== "undefined" && displayMode
+        ? `${window.location.origin}/game/${displayMode}/${roomId}`
+        : "";
+
+    // 방장이 대기실을 나가면 방을 종료하고 게스트에게 알림 (게스트가 10분간 방치되지 않도록)
+    const handleCancel = async () => {
+      if (roomId && playerId && roomStatus === "waiting") {
+        notifyHostLeft();
+        await Promise.all([
+          leaveRoom(roomId, playerId).catch(() => {}),
+          finishRoom(roomId).catch(() => {}),
+        ]);
+      }
+      reset();
+      router.push("/");
+    };
+
+    return (
+      <RoomLobby
+        title={lobbyTitle}
+        ruleHint={displayMode === "coop" ? t.coopRuleHint : t.versusRuleHint}
+        players={players}
+        playerId={playerId}
+        invite={
+          inviteUrl ? (
+            <InviteLink
+              url={inviteUrl}
+              copyState={copyState}
+              onCopy={() => copyInviteLink(inviteUrl)}
+            />
+          ) : null
+        }
+        notice={isHost ? t.keepLobbyOpenNotice : null}
+        myNickname={nickname}
+        hostId={isHost ? playerId : null}
+        onReady={handleReady}
+        onUnready={() => playerId && setReady(roomId, playerId, false).catch(() => {})}
+        onStart={handleStart}
+        onCancel={handleCancel}
+      />
+    );
+  }
+
+  if (hasSavedRoom && !restoreDone) {
     return (
       <div className="multi-hub">
         <div className="room-lobby">
-          <p className="room-lobby__title">{lobbyTitle}</p>
-
-          <div className="room-lobby__link">
-            <p
-              style={{
-                fontFamily: "Mulmaru",
-                fontSize: "0.75em",
-                color: "#7a7a9a",
-                flex: 1,
-                wordBreak: "break-all",
-              }}
-            >
-              {t.linkCopied}
-            </p>
-            {copied && (
-              <span
-                style={{
-                  color: "#4caf50",
-                  fontFamily: "Mulmaru",
-                  fontSize: "0.8em",
-                }}
-              >
-                {t.copied}
-              </span>
-            )}
-          </div>
-          {isHost && (
-            <p className="room-lobby__notice">{t.keepLobbyOpenNotice}</p>
-          )}
-
-          <div className="room-lobby__players">
-            <p
-              className="room-lobby__players-title"
-              // style={{
-              //   fontFamily: "Mulmaru",
-              //   fontSize: "0.8em",
-              //   color: "#7a7a9a",
-              // }}
-            >
-              {t.players}
-            </p>
-            {players.map((p) => (
-              <div
-                key={p.playerId}
-                className={`room-lobby__player${p.ready ? " room-lobby__player--ready" : ""}`}
-              >
-                <span>
-                  {p.nickname} {p.playerId === playerId ? t.me : ""}
-                </span>
-                <span>{p.ready ? t.readyMark : t.waiting}</span>
-              </div>
-            ))}
-            {players.length < 2 && (
-              <p
-                style={{
-                  fontFamily: "Mulmaru",
-                  fontSize: "0.75em",
-                  color: "#7a7a9a",
-                }}
-              >
-                {t.waitingForOpponent}
-              </p>
-            )}
-          </div>
-
-          {!myReady && (
-            <button className="btn btn--primary" onClick={handleReady}>
-              {t.ready}
-            </button>
-          )}
-
-          {myReady && (
-            <button
-              className="btn btn--primary"
-              onClick={handleStart}
-              disabled={!allReady}
-            >
-              {allReady
-                ? t.startGame
-                : players.length < 2
-                  ? t.waitingForAllPlayers
-                  : t.waitingForOpponentReady}
-            </button>
-          )}
+          <p className="room-lobby__desc">{t.joiningRoom}</p>
         </div>
-
-        <button
-          className="btn btn--ghost"
-          onClick={async () => {
-            if (roomId && playerId && roomStatus === "waiting") {
-              await leaveRoom(roomId, playerId).catch(() => {});
-            }
-            reset();
-            router.push("/");
-          }}
-        >
-          {t.cancel}
-        </button>
       </div>
     );
   }

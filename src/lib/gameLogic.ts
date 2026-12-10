@@ -7,6 +7,7 @@ import {
   BASE_SCORE,
   BASE_SECONDS_PER_INGREDIENT,
   FEVER_SECONDS,
+  VERSUS_TIER_SECONDS,
 } from "./constants";
 
 // ─── 난이도 계산 (주문 순번 기반) ───────────────────
@@ -14,6 +15,16 @@ export function getDifficulty(orderCount: number): DifficultyTier {
   for (let i = DIFFICULTY_TIERS.length - 1; i >= 0; i--) {
     if (orderCount >= DIFFICULTY_TIERS[i].minOrders) {
       return DIFFICULTY_TIERS[i].tier;
+    }
+  }
+  return DIFFICULTY_TIERS[0].tier;
+}
+
+// ─── 대전 모드 난이도 (경과 시간 기반) ──────────────
+export function getDifficultyByTime(seconds: number): DifficultyTier {
+  for (let i = VERSUS_TIER_SECONDS.length - 1; i >= 0; i--) {
+    if (seconds >= VERSUS_TIER_SECONDS[i]) {
+      return DIFFICULTY_TIERS[Math.min(i, DIFFICULTY_TIERS.length - 1)].tier;
     }
   }
   return DIFFICULTY_TIERS[0].tier;
@@ -50,9 +61,10 @@ export function generateOrder(
   prevTime?: number,
   maxIngredients?: number,
   seed?: number,
+  tier?: DifficultyTier, // 지정 시 순번 대신 이 난이도 사용 (대전: 시간 기반)
 ): Order {
   const rng = makeRng(seed);
-  const diff = getDifficulty(orderIndex);
+  const diff = tier ?? getDifficulty(orderIndex);
   const available = getAvailableIngredients();
   const count =
     maxIngredients !== undefined

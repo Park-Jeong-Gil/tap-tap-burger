@@ -561,3 +561,155 @@
     color: v.$color-success;
   }
 }
+
+// ─── 대기실 보조 문구 / 초대 링크 ─────────────────────
+.room-lobby__desc,
+.room-lobby__hint,
+.room-lobby__rules {
+  font-family: "Mulmaru", sans-serif;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.room-lobby__desc {
+  color: v.$color-muted;
+  text-align: center;
+  @include m.mobile {
+    font-size: m.vw(14);
+  }
+  @include m.desktop {
+    font-size: 15px;
+  }
+}
+
+.room-lobby__hint {
+  color: v.$color-muted;
+  @include m.mobile {
+    font-size: m.vw(12);
+  }
+  @include m.desktop {
+    font-size: 13px;
+  }
+}
+
+.room-lobby__rules {
+  color: v.$color-text;
+  background-color: v.$color-bg;
+  border-left: 3px solid v.$color-primary;
+  @include m.mobile {
+    font-size: m.vw(12);
+    padding: m.vw(8) m.vw(10);
+  }
+  @include m.desktop {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}
+
+.room-lobby__invite {
+  display: flex;
+  flex-direction: column;
+  @include m.mobile {
+    gap: m.vw(6);
+  }
+  @include m.desktop {
+    gap: 6px;
+  }
+}
+
+.room-lobby__invite-label {
+  font-family: v.$font-pixel;
+  color: v.$color-muted;
+  @include m.mobile {
+    font-size: m.vw(12);
+  }
+  @include m.desktop {
+    font-size: 13px;
+  }
+}
+
+.room-lobby__invite-row {
+  display: flex;
+  align-items: stretch;
+  @include m.mobile {
+    gap: m.vw(6);
+  }
+  @include m.desktop {
+    gap: 6px;
+  }
+}
+
+.room-lobby__invite-input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  @include m.mobile {
+    font-size: m.vw(12);
+  }
+  @include m.desktop {
+    font-size: 13px;
+  }
+}
+
+.room-lobby__invite-btn {
+  flex-shrink: 0;
+  width: auto;
+  white-space: nowrap;
+  @include m.mobile {
+    padding-inline: m.vw(10);
+    font-size: m.vw(13);
+  }
+  @include m.desktop {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+}
+
+.room-lobby__invite-status {
+  font-family: "Mulmaru", sans-serif;
+  color: v.$color-success;
+  margin: 0;
+  @include m.mobile {
+    font-size: m.vw(12);
+  }
+  @include m.desktop {
+    font-size: 13px;
+  }
+
+  &--error {
+    color: v.$color-danger;
+  }
+}
+
+// 한국어 어절 단위 줄바꿈 (예: "친구에/게" 처럼 끊기지 않도록)
+.room-lobby,
+.multi-hub {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.room-lobby__unready {
+  align-self: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: v.$font-pixel;
+  color: v.$color-muted;
+  text-decoration: underline;
+  @include m.mobile {
+    font-size: m.vw(12);
+  }
+  @include m.desktop {
+    font-size: 13px;
+  }
+}
+
+.room-lobby__host-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 0.75em;
+  color: v.$color-surface;
+  background-color: v.$color-primary;
+  vertical-align: middle;
+}
