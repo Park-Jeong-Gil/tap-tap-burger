@@ -41,17 +41,28 @@ const INGREDIENT_IMAGES: Record<string, string> = {
 
 // 게임 입력 버튼: 손가락이 닿는 순간(pointerdown) 바로 반응
 // - iOS Safari의 click은 손을 뗄 때 발생해 반응이 늦고, 그 사이 쌓기 애니메이션이 생략된 듯 "뚝" 나타났음
-// - 키보드로 버튼을 누른 경우(click.detail === 0)는 click으로 처리
+// - 키보드로 버튼을 누른 경우만 click으로 처리
+//   (터치 후 따라오는 click은 무시: iOS 진동용 투명 스위치를 탭하면 click.detail이 0으로 와서
+//    키보드 클릭으로 오인 → 재료가 2개씩 쌓였음. detail 값에 의존하지 않고 직전 터치 여부로 판단)
+const lastPointerDownAt = new WeakMap<EventTarget, number>();
+const CLICK_AFTER_POINTER_MS = 1000;
+
 function pressHandlers(disabled: boolean, onPress: () => void) {
   return {
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      lastPointerDownAt.set(e.currentTarget, performance.now());
       if (disabled || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
       // 마우스로 눌러도 버튼에 포커스가 남지 않게 (이후 Space/Enter가 버튼 클릭으로 중복 입력되는 것 방지)
       if (e.pointerType === "mouse") e.preventDefault();
       onPress();
     },
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-      if (disabled || e.detail !== 0) return;
+      if (disabled) return;
+      const target = e.target as HTMLElement;
+      if (target.classList?.contains("haptic-switch")) return; // 진동 스위치 탭 → 이미 pointerdown에서 처리
+      const last = lastPointerDownAt.get(e.currentTarget) ?? -Infinity;
+      if (performance.now() - last < CLICK_AFTER_POINTER_MS) return; // 터치/마우스 뒤따라오는 click
+      if (e.detail !== 0) return; // 키보드 활성화만 허용
       onPress();
     },
   };
