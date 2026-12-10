@@ -103,11 +103,9 @@ export default function MainPage() {
 
       {/* 푸터 */}
       <p className="main-footer">
-        © 2026 by{" "}
-        <a href="https://girgir.dev" target="_blank" rel="noopener noreferrer">
-          girgir
-        </a>
-        . All rights reserved.
+        {/* 포트폴리오 링크 임시 제거 — 복구 시 아래 텍스트를 링크로 되돌리기:
+            <a href="https://girgir.dev" target="_blank" rel="noopener noreferrer">girgir</a> */}
+        © 2026 by girgir. All rights reserved.
       </p>
       {showHtp && <HowToPlay onClose={() => setShowHtp(false)} />}
     </main>
