@@ -1,6 +1,7 @@
 export type Ingredient = 'patty' | 'cheese' | 'veggie' | 'sauce' | 'onion' | 'tomato';
 export type GameMode = 'single' | 'coop' | 'versus';
-export type GameStatus = 'idle' | 'playing' | 'gameover';
+// paused: 싱글 모드 일시정지 (진행/입력 모두 멈춤)
+export type GameStatus = 'idle' | 'playing' | 'paused' | 'gameover';
 export type OrderType = 'normal' | 'fever';
 
 export interface Order {
@@ -47,4 +48,6 @@ export interface DifficultyTier {
   minIngredients: number;
   timerMultiplier: number;
   hpDrainPerSec: number;
+  // 재료 1개당 최소 제한시간(초) — 후반 티어일수록 낮아져 실제로 시간이 빠듯해짐
+  minSecondsPerIngredient: number;
 }

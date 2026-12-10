@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useGameStore } from "@/stores/gameStore";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { useDocumentClass } from "@/hooks/useDocumentClass";
+import { useGameHaptics } from "@/hooks/useGameHaptics";
 import HpBar from "@/components/game/HpBar";
 import ScoreBoard from "@/components/game/ScoreBoard";
 import InputPanel from "@/components/game/InputPanel";
@@ -13,9 +16,14 @@ import CountdownScreen from "@/components/game/CountdownScreen";
 import ComboPopup from "@/components/game/ComboPopup";
 import FeverResultPopup from "@/components/game/FeverResultPopup";
 import JudgementPopup from "@/components/game/JudgementPopup";
+import { useLocale } from "@/providers/LocaleProvider";
 
 export default function SingleGamePage() {
+  const router = useRouter();
+  const { t } = useLocale();
   const status = useGameStore((s) => s.status);
+  const pauseGame = useGameStore((s) => s.pauseGame);
+  const resumeGame = useGameStore((s) => s.resumeGame);
   const hp = useGameStore((s) => s.hp);
   const score = useGameStore((s) => s.score);
   const startGame = useGameStore((s) => s.startGame);
@@ -24,6 +32,8 @@ export default function SingleGamePage() {
   const timeoutFlashCount = useGameStore((s) => s.timeoutFlashCount);
 
   const [countingDown, setCountingDown] = useState(true);
+  // 일시정지 후 '계속하기' → 3-2-1 카운트다운 뒤 이어서 진행
+  const [resuming, setResuming] = useState(false);
   const [shaking, setShaking] = useState(false);
   const shakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -42,7 +52,9 @@ export default function SingleGamePage() {
   const handleCountdownComplete = useCallback(() => {
     setCountingDown(false);
     startGame("single");
-  }, [startGame]);
+    // 카운트다운 중 다른 앱으로 넘어갔으면 바로 일시정지 상태로 시작
+    if (document.visibilityState === "hidden") pauseGame();
+  }, [startGame, pauseGame]);
 
   // After gameover, resetGame() sets idle — show countdown again.
   useEffect(() => {
@@ -50,6 +62,44 @@ export default function SingleGamePage() {
       setCountingDown(true);
     }
   }, [status, countingDown]);
+
+  const handleResumeCountdownComplete = useCallback(() => {
+    setResuming(false);
+    // 다시 카운트다운하는 동안 다른 앱으로 넘어갔으면 계속 멈춰 둠
+    if (document.visibilityState === "hidden") return;
+    resumeGame();
+  }, [resumeGame]);
+
+  const handleRestart = () => {
+    setResuming(false);
+    resetGame(); // idle → 카운트다운 후 새 게임
+  };
+
+  // 다른 앱으로 전환 / 화면 꺼짐 → 자동 일시정지
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") pauseGame();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [pauseGame]);
+
+  // ESC: 게임 중이면 일시정지, 일시정지 중이면 계속하기
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.repeat) return;
+      const current = useGameStore.getState().status;
+      if (current === "playing") {
+        e.preventDefault();
+        pauseGame();
+      } else if (current === "paused" && !resuming) {
+        e.preventDefault();
+        setResuming(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pauseGame, resuming]);
 
   // Wrong answer or timeout → screen shake
   useEffect(() => {
@@ -67,12 +117,38 @@ export default function SingleGamePage() {
   }, [timeoutFlashCount]);
 
   useGameLoop();
+  useDocumentClass("is-ingame");
+  useGameHaptics();
   useKeyboard({ enabled: status === "playing" });
 
   return (
     <div className={`ingame${shaking ? " ingame--shake" : ""}`}>
       {countingDown && (
         <CountdownScreen onComplete={handleCountdownComplete} />
+      )}
+      {resuming && (
+        <CountdownScreen key="resume" onComplete={handleResumeCountdownComplete} />
+      )}
+      {status === "playing" && !countingDown && (
+        <button type="button" className="ingame__exit-btn" onClick={pauseGame}>
+          {t.pause}
+        </button>
+      )}
+      {status === "paused" && !resuming && (
+        <div className="gameover-overlay pause-overlay">
+          <h2 className="pause-overlay__title">{t.pausedTitle}</h2>
+          <div className="gameover-actions">
+            <button className="btn btn--primary" onClick={() => setResuming(true)}>
+              {t.resume}
+            </button>
+            <button className="btn btn--secondary" onClick={handleRestart}>
+              {t.retry}
+            </button>
+            <button className="btn btn--ghost" onClick={() => router.push("/")}>
+              {t.mainMenu}
+            </button>
+          </div>
+        </div>
       )}
       <JudgementPopup />
       <ComboPopup />

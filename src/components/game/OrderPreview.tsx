@@ -3,6 +3,7 @@
 import { useRef, useEffect } from "react";
 import type { Order, Ingredient } from "@/types";
 import { FEVER_SCORE_PER_STACK } from "@/lib/constants";
+import { FEVER_WARN_SECONDS } from "@/hooks/useGameHaptics";
 import { useLocale } from "@/providers/LocaleProvider";
 
 const INGREDIENT_IMAGES: Record<Ingredient, string> = {
@@ -143,9 +144,15 @@ export default function OrderPreview({
 
       {isFever ? (
         <div className="order-preview__fever">
-          <p className="order-preview__fever-text">
-            {t.feverInstructions}
-          </p>
+          {remaining <= FEVER_WARN_SECONDS && submittedCount > 0 ? (
+            <p className="order-preview__fever-text order-preview__fever-alert">
+              {t.feverServeNow}
+            </p>
+          ) : (
+            <p className="order-preview__fever-text">
+              {t.feverInstructions}
+            </p>
+          )}
           {feverIngredient && (
             <div className="order-preview__fever-target">
               {/* eslint-disable-next-line @next/next/no-img-element */}

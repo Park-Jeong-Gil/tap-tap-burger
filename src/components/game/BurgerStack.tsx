@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ingredient } from '@/types';
 import { useGameStore } from '@/stores/gameStore';
 
@@ -38,6 +38,12 @@ export default function BurgerStack({ ingredients }: BurgerStackProps) {
   const foodRef = useRef<HTMLDivElement>(null);
   const [cameraY, setCameraY] = useState(0);
 
+  // 재료가 추가되면 버거가 가운데 정렬로 인해 레이아웃상 한 칸씩 "뚝" 내려감 →
+  // 이전 위치에서 새 위치로 부드럽게 미끄러지도록 애니메이션 (FLIP)
+  const flipRef = useRef<HTMLDivElement>(null);
+  const prevBottomRef = useRef<number | null>(null);
+  const prevCountRef = useRef(0);
+
   // 600ms 후 flash 해제 (제출 애니메이션 완료 대기)
   useEffect(() => {
     if (!submitFlash) return;
@@ -59,6 +65,28 @@ export default function BurgerStack({ ingredients }: BurgerStackProps) {
   const isSubmitting = submitFlash === 'correct';
   // 제출 중에는 스냅샷 재료를 표시, 그 외엔 현재 쌓는 중인 재료
   const displayIngredients = isSubmitting ? lastSubmittedBurger : ingredients;
+
+  useLayoutEffect(() => {
+    const flip = flipRef.current;
+    const cam = flip?.parentElement;
+    if (!flip || !cam) return;
+    // transform 영향을 받지 않는 레이아웃 값: 버거 하단(아래 번) 위치
+    const bottom = cam.offsetTop + cam.offsetHeight;
+    const prevBottom = prevBottomRef.current;
+    const count = displayIngredients.length;
+    const prevCount = prevCountRef.current;
+    prevBottomRef.current = bottom;
+    prevCountRef.current = count;
+    // 재료가 늘었을 때만 (제출/초기화 시에는 제출 애니메이션이 따로 있음)
+    if (prevBottom === null || isSubmitting || count <= prevCount) return;
+    const delta = prevBottom - bottom;
+    if (Math.abs(delta) < 0.5) return;
+    flip.style.transition = 'none';
+    flip.style.transform = `translateY(${delta}px)`;
+    void flip.offsetHeight; // 시작 위치 적용
+    flip.style.transition = 'transform 0.16s ease-out';
+    flip.style.transform = 'translateY(0)';
+  }, [displayIngredients, isSubmitting]);
 
   // 재료가 변할 때마다 카메라 위치 재계산
   useEffect(() => {
@@ -94,6 +122,8 @@ export default function BurgerStack({ ingredients }: BurgerStackProps) {
           transition: submitFlash !== null ? 'none' : 'transform 0.12s ease-out',
         }}
       >
+        {/* ── 재료 추가 시 아래 번이 부드럽게 내려가도록 하는 래퍼 ── */}
+        <div ref={flipRef} className="burger-flip">
         {/* ── 음식 레이어 (제출 시 통째로 애니메이션) ── */}
         <div ref={foodRef} className={`burger-food${isSubmitting ? ' burger-food--submitting' : ''}`}>
           {/* 아래 번 */}
@@ -121,6 +151,7 @@ export default function BurgerStack({ ingredients }: BurgerStackProps) {
               className="burger-bun burger-bun--top"
             />
           )}
+        </div>
         </div>
       </div>
     </div>

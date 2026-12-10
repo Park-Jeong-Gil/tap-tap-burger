@@ -6,6 +6,8 @@ import { usePlayerStore } from "@/stores/playerStore";
 import { useRoomStore } from "@/stores/roomStore";
 import { useGameStore } from "@/stores/gameStore";
 import { useGameLoop } from "@/hooks/useGameLoop";
+import { useDocumentClass } from "@/hooks/useDocumentClass";
+import { useGameHaptics } from "@/hooks/useGameHaptics";
 import { useRealUnmount } from "@/hooks/useRealUnmount";
 import { useRematch } from "@/hooks/useRematch";
 import {
@@ -91,6 +93,8 @@ export default function CoopGamePage() {
   } = useGameStore();
 
   const { t } = useLocale();
+  useDocumentClass("is-ingame");
+  useGameHaptics();
   const [role, setRole] = useState<CoopRole | null>(null);
   const [assignedKeys, setAssignedKeys] = useState<string[]>([]);
   const [guestKeys, setGuestKeys] = useState<string[]>([]);
@@ -121,6 +125,7 @@ export default function CoopGamePage() {
   const finishedRef = useRef(false);
   const teamScoreSavedRef = useRef(false);
   const teamScoreSavingRef = useRef(false);
+  const [teamScoreSaved, setTeamScoreSaved] = useState(false);
   const gameStatusRef = useRef(gameStatus);
   const roomStatusRef = useRef(roomStatus);
   const playerIdRef = useRef(playerId);
@@ -360,6 +365,8 @@ export default function CoopGamePage() {
   // 호스트 권한 모델이므로 두 클라이언트의 점수가 같음 — 한쪽 저장 실패 대비로 둘 다 저장(GREATEST)
   useEffect(() => {
     if (gameStatus !== "gameover" || teamScoreSavedRef.current || teamScoreSavingRef.current) return;
+    // 0점 팀 기록은 저장하지 않음 (싱글/대전과 동일)
+    if (score <= 0) return;
 
     teamScoreSavingRef.current = true;
 
@@ -387,6 +394,7 @@ export default function CoopGamePage() {
             const [idA, idB] = playerIds;
             await upsertCoopTeamScore(roomId, idA, idB, score, maxCombo);
             teamScoreSavedRef.current = true;
+            setTeamScoreSaved(true);
             return;
           } catch (error) {
             if (attempt === 5) throw error;
@@ -677,6 +685,7 @@ export default function CoopGamePage() {
       <InputPanel allowedActions={assignedKeys} dispatch={dispatch} />
       {gameStatus === "gameover" && (
         <GameOverScreen
+          coopTeamSaved={teamScoreSaved}
           notice={
             peerLost ? t.partnerDisconnected : partnerLeftNotice ? t.partnerLeft : undefined
           }

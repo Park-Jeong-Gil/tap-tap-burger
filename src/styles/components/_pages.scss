@@ -805,3 +805,25 @@
     filter: brightness(1.15) drop-shadow(0 0 6px rgba(232, 136, 26, 0.8));
   }
 }
+
+// 메인: 진동 켜기/끄기
+.main-haptics-toggle {
+  align-self: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: v.$font-pixel;
+  color: v.$color-muted;
+  @include m.mobile {
+    font-size: m.vw(13);
+    margin-top: m.vw(8);
+  }
+  @include m.desktop {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+
+  span {
+    color: v.$color-primary;
+  }
+}

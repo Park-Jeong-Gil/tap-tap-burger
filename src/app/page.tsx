@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useLocale } from "@/providers/LocaleProvider";
 import { generateDefaultNickname } from "@/lib/gameLogic";
 import HowToPlay from "@/components/ui/HowToPlay";
+import { isHapticsEnabled, setHapticsEnabled, subscribeHaptics } from "@/lib/haptics";
 
 export default function MainPage() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function MainPage() {
   const [inputValue, setInputValue] = useState("");
   // 사용자가 직접 입력하기 시작했으면 서버에서 받아온 닉네임으로 덮어쓰지 않음 (첫 로딩이 느릴 때)
   const editedRef = useRef(false);
+  const hapticsOn = useSyncExternalStore(subscribeHaptics, isHapticsEnabled, () => true);
 
   useEffect(() => {
     initSession();
@@ -110,6 +112,16 @@ export default function MainPage() {
           {t.btnHowToPlay}
         </button>
       </nav>
+
+      {/* 진동 설정 */}
+      <button
+        type="button"
+        className="main-haptics-toggle"
+        onClick={() => setHapticsEnabled(!hapticsOn)}
+        aria-pressed={hapticsOn}
+      >
+        {t.haptics}: <span>{hapticsOn ? t.hapticsOn : t.hapticsOff}</span>
+      </button>
 
       {/* 푸터 */}
       <p className="main-footer">

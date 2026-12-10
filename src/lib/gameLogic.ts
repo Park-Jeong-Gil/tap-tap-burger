@@ -87,7 +87,8 @@ export function generateOrder(
       prevTime + count * BASE_SECONDS_PER_INGREDIENT * diff.timerMultiplier + 1;
   } else {
     const rawTime = count * BASE_SECONDS_PER_INGREDIENT * diff.timerMultiplier;
-    timeLimit = Math.max(rawTime, count * 1.0);
+    // 재료당 최소 시간 하한 (후반 티어는 0.8 → 0.7 → 0.6초로 낮아짐)
+    timeLimit = Math.max(rawTime, count * diff.minSecondsPerIngredient);
   }
 
   return {

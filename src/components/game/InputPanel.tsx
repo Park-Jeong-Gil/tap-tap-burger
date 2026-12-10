@@ -8,6 +8,8 @@ import { ORDER_REFRESH_DELAY_MS } from "@/lib/constants";
 import BurgerStack from "./BurgerStack";
 import OrderPreview from "./OrderPreview";
 import { useLocale } from "@/providers/LocaleProvider";
+import { haptic } from "@/lib/haptics";
+import { FEVER_WARN_SECONDS } from "@/hooks/useGameHaptics";
 
 interface InputPanelProps {
   allowedActions?: string[];
@@ -89,6 +91,12 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
   const feverIngredient = useGameStore((s) => s.feverIngredient);
 
   const firstOrder = orders[0] ?? null;
+  // 피버 종료 임박 + 쌓은 재료가 있으면 완성 버튼 강조
+  const feverEnding =
+    isFeverActive &&
+    firstOrder?.type === "fever" &&
+    currentBurger.length > 0 &&
+    firstOrder.timeLimit - firstOrder.elapsed <= FEVER_WARN_SECONDS;
   const isPlaying = status === "playing";
 
   const [isDesktop, setIsDesktop] = useState(false);
@@ -123,6 +131,10 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
 
   const handleAction = (action: string | Ingredient) => {
     if (status !== "playing" || !isAllowed(action as string)) return;
+    // 재료 쌓기: 키보드 타건 정도의 가벼운 진동 (누른 사람에게만)
+    if (action !== "submit" && action !== "cancel" && !inputBlocked) {
+      haptic(isFeverActive ? "feverTap" : "tap");
+    }
     if (dispatch) {
       dispatch(action as string);
       return;
@@ -241,7 +253,7 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
         <InputBtn
           action="submit"
           label={t.serveBtn}
-          className="input-btn--submit"
+          className={`input-btn--submit${feverEnding ? " input-btn--alert" : ""}`}
           disabled={!isAllowed("submit") || inputBlocked}
           showKey={isDesktop}
           onClick={() => handleAction("submit")}

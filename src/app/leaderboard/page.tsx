@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { getLeaderboard, getMyLeaderboardEntry, type MyLeaderboardEntry } from "@/lib/supabase";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -18,12 +18,29 @@ interface LeaderEntry {
 
 const PAGE_SIZE = 10;
 
+// 같은 기록이 두 번 오더라도 한 번만 표시 (id 기준)
+function appendUnique<T extends { id: string }>(prev: T[], next: T[]): T[] {
+  const seen = new Set(prev.map((r) => r.id));
+  return [...prev, ...next.filter((r) => !seen.has(r.id))];
+}
+
+// URL 파라미터 (게임 결과 화면 → 순위표 이동 시): ?tab=single|coop|versus&focus=me
+const noopSubscribe = () => () => {};
+const readUrlTab = (): TabMode | null => {
+  const v = new URLSearchParams(window.location.search).get("tab");
+  return v === "single" || v === "coop" || v === "versus" ? v : null;
+};
+const readFocusMe = () => new URLSearchParams(window.location.search).get("focus") === "me";
+
 export default function LeaderboardPage() {
   const router = useRouter();
   const playerId = usePlayerStore((s) => s.playerId);
   const initSession = usePlayerStore((s) => s.initSession);
   const { t, locale } = useLocale();
-  const [tab, setTab] = useState<TabMode>("single");
+  const urlTab = useSyncExternalStore(noopSubscribe, readUrlTab, () => null);
+  const focusMe = useSyncExternalStore(noopSubscribe, readFocusMe, () => false);
+  const [selectedTab, setTab] = useState<TabMode | null>(null);
+  const tab: TabMode = selectedTab ?? urlTab ?? "single";
   const [rows, setRows] = useState<LeaderEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -92,11 +109,9 @@ export default function LeaderboardPage() {
         const data = await getLeaderboard(tab, from, to);
         if (gen !== requestGenRef.current) return;
         const entries = (data as unknown as LeaderEntry[]) ?? [];
-        setRows((prev) => {
-          const updated = [...prev, ...entries];
-          offsetRef.current = updated.length;
-          return updated;
-        });
+        // 다음 시작 위치는 응답 즉시 갱신 (렌더 후 갱신하면 같은 구간을 중복 요청 → 다음 구간 누락)
+        offsetRef.current = from + entries.length;
+        setRows((prev) => appendUnique(prev, entries));
         const more = entries.length === to - from + 1;
         hasMoreRef.current = more;
         setHasMore(more);
@@ -124,6 +139,22 @@ export default function LeaderboardPage() {
     }
   };
 
+  // 결과 화면에서 "순위표에서 보기"로 들어오면 내 순위로 자동 이동 (한 번만)
+  const jumpToMineRef = useRef(jumpToMine);
+  useEffect(() => {
+    jumpToMineRef.current = jumpToMine;
+  });
+  const autoJumpedRef = useRef(false);
+  useEffect(() => {
+    if (!focusMe || autoJumpedRef.current || !mine || loading) return;
+    const id = requestAnimationFrame(() => {
+      if (autoJumpedRef.current) return;
+      autoJumpedRef.current = true;
+      jumpToMineRef.current();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focusMe, mine, loading]);
+
   // Defined each render so it captures up-to-date state/refs
   const loadMore = () => {
     if (busyRef.current || !hasMoreRef.current) return;
@@ -137,11 +168,9 @@ export default function LeaderboardPage() {
       .then((data) => {
         if (gen !== requestGenRef.current) return; // 이미 다른 탭으로 바뀜
         const entries = (data as unknown as LeaderEntry[]) ?? [];
-        setRows((prev) => {
-          const updated = [...prev, ...entries];
-          offsetRef.current = updated.length;
-          return updated;
-        });
+        // 다음 시작 위치는 응답 즉시 갱신 (렌더 후 갱신하면 같은 구간을 중복 요청 → 다음 구간 누락)
+        offsetRef.current = offset + entries.length;
+        setRows((prev) => appendUnique(prev, entries));
         const more = entries.length === PAGE_SIZE;
         setHasMore(more);
         hasMoreRef.current = more;

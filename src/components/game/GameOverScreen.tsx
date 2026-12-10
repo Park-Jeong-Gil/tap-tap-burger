@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useLocale } from '@/providers/LocaleProvider';
+import { getMyLeaderboardEntry, type MyLeaderboardEntry } from '@/lib/supabase';
+import { fmt } from '@/lib/translations';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 18 },
@@ -27,6 +29,8 @@ interface GameOverScreenProps {
     me: { score: number; clearedCount: number };
     opponent: { name: string; score: number; clearedCount: number };
   };
+  // 협력 모드: 팀 기록 저장이 끝났는지 (끝나면 팀 순위 조회)
+  coopTeamSaved?: boolean;
 }
 
 export default function GameOverScreen({
@@ -34,6 +38,7 @@ export default function GameOverScreen({
   notice,
   versusStats,
   rematch,
+  coopTeamSaved = false,
 }: GameOverScreenProps) {
   const { t } = useLocale();
   const router = useRouter();
@@ -45,17 +50,28 @@ export default function GameOverScreen({
   const playerId = usePlayerStore((s) => s.playerId);
   const [isNewRecord, setIsNewRecord] = useState<boolean | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // 저장 직후 리더보드 기준 내 순위 (최고 기록 기준)
+  const [myRank, setMyRank] = useState<MyLeaderboardEntry | null>(null);
 
   useEffect(() => {
     if (!playerId) return;
 
     let cancelled = false;
+    const loadRank = async () => {
+      try {
+        const entry = await getMyLeaderboardEntry(mode, playerId);
+        if (!cancelled) setMyRank(entry);
+      } catch {
+        // 순위 조회 실패는 조용히 무시 (점수 저장은 이미 완료)
+      }
+    };
     const runSave = async () => {
       const first = await saveScore(playerId);
       if (cancelled) return;
 
       if (first.reason === 'saved') {
         setIsNewRecord(first.isNewRecord);
+        await loadRank();
         return;
       }
 
@@ -68,6 +84,7 @@ export default function GameOverScreen({
 
       if (second.reason === 'saved') {
         setIsNewRecord(second.isNewRecord);
+        await loadRank();
         return;
       }
 
@@ -78,7 +95,25 @@ export default function GameOverScreen({
     return () => {
       cancelled = true;
     };
-  }, [playerId, saveScore, t.saveFailed]);
+  }, [playerId, saveScore, mode, t.saveFailed]);
+
+  // 협력 모드: 팀 기록 저장이 끝나면 팀 순위 조회
+  useEffect(() => {
+    if (mode !== 'coop' || !coopTeamSaved || !playerId) return;
+    let cancelled = false;
+    getMyLeaderboardEntry('coop', playerId)
+      .then((entry) => {
+        if (!cancelled) setMyRank(entry);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, coopTeamSaved, playerId]);
+
+  const openLeaderboard = () => {
+    router.push(`/leaderboard?tab=${mode}&focus=me`);
+  };
 
   const handleRestart = () => {
     // Single restart: reset to idle so the page's countdown flow runs again.
@@ -86,13 +121,10 @@ export default function GameOverScreen({
   };
 
   const handleHome = () => {
+    // 여기서 게임 상태를 초기화하지 않음: 페이지가 바뀌기 전에 초기화되면
+    // 싱글 화면이 '다시 시작'으로 인식해 카운트다운이 잠깐 보였음.
+    // 싱글은 다시 들어올 때 페이지가 직접 초기화하고, 협력/대전은 언마운트 시 정리함.
     router.push('/');
-    // versus/coop: 게임 페이지 언마운트 cleanup effect가 resetGame/resetRoom 처리
-    //   → 마운트 중 roomStatus를 'waiting'으로 바꾸면 로비가 렌더되는 플래시 발생
-    // solo: 언마운트 cleanup 없으므로 여기서 직접 리셋
-    if (mode !== 'versus' && mode !== 'coop') {
-      requestAnimationFrame(() => resetGame());
-    }
   };
 
   return (
@@ -152,6 +184,27 @@ export default function GameOverScreen({
           >
             {t.newRecord}
           </motion.p>
+        )}
+        {myRank && (
+          <motion.button
+            type="button"
+            className="gameover-rank"
+            onClick={openLeaderboard}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+          >
+            <span className="gameover-rank__label">
+              {mode === 'coop' ? t.myTeamRank : t.myRank}
+            </span>
+            <span className="gameover-rank__value">#{myRank.rank.toLocaleString()}</span>
+            {myRank.score !== score && (
+              <span className="gameover-rank__note">
+                {fmt(t.rankBasedOnBest, myRank.score.toLocaleString())}
+              </span>
+            )}
+            <span className="gameover-rank__link">{t.viewOnLeaderboard} ›</span>
+          </motion.button>
         )}
       </motion.div>
 

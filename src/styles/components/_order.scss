@@ -557,3 +557,20 @@
     box-shadow: 0 0 0 2px transparent;
   }
 }
+
+// 피버 종료 임박: "지금 완성을 누르세요!"
+.order-preview__fever-alert {
+  color: v.$color-danger;
+  font-weight: bold;
+  // 사라지지 않고 밝기만 깜빡여 항상 읽을 수 있게
+  animation: fever-alert-blink 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes fever-alert-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}

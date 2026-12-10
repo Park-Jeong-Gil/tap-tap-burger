@@ -195,3 +195,9 @@
     opacity: 0;
   }
 }
+
+// 재료 추가 시 아래 번이 부드럽게 내려가도록 하는 래퍼 (BurgerStack FLIP)
+.burger-flip {
+  width: 100%;
+  will-change: transform;
+}

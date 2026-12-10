@@ -1879,3 +1879,77 @@
     margin-bottom: auto;
   }
 }
+
+// 결과 화면: 내 순위 (누르면 순위표에서 내 위치로 이동)
+.gameover-rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 8px;
+  cursor: pointer;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: v.$font-pixel;
+  color: #eaeaea;
+  border-radius: 2px;
+  @include m.mobile {
+    padding: m.vw(8) m.vw(14);
+    font-size: m.vw(15);
+  }
+  @include m.desktop {
+    padding: 8px 14px;
+    font-size: 17px;
+  }
+
+  &:active {
+    filter: brightness(0.85);
+  }
+
+  &__value {
+    color: v.$color-primary;
+    font-weight: bold;
+  }
+
+  &__note {
+    width: 100%;
+    text-align: center;
+    color: #bdbdbd;
+    font-size: 0.75em;
+  }
+
+  &__link {
+    width: 100%;
+    text-align: center;
+    color: #f5c842;
+    font-size: 0.75em;
+    text-decoration: underline;
+  }
+}
+
+// 피버 종료 임박: 완성 버튼 강조 (깜빡임 + 확대)
+.input-btn--alert {
+  animation: serve-now-pulse 0.45s ease-in-out infinite alternate;
+  filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 210, 60, 0.95));
+}
+
+@keyframes serve-now-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+// 싱글 일시정지 화면 (결과 화면과 같은 어두운 오버레이 사용)
+.pause-overlay__title {
+  font-family: v.$font-pixel;
+  color: #f5c842;
+  @include m.mobile {
+    font-size: m.vw(36);
+  }
+  @include m.desktop {
+    font-size: 40px;
+  }
+}

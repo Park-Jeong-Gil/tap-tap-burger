@@ -81,8 +81,8 @@ button {
   }
 }
 
-// 게임 중에는 당겨서 새로고침 / 바운스 스크롤 방지
-html:has(.ingame),
-html:has(.ingame) body {
+// 게임 중에는 당겨서 새로고침 / 바운스 스크롤 방지 (게임 페이지가 <html>에 is-ingame 클래스를 붙임)
+html.is-ingame,
+html.is-ingame body {
   overscroll-behavior: none;
 }

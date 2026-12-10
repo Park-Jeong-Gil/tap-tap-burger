@@ -89,6 +89,8 @@ export interface GameState {
   saveScore: (playerId: string) => Promise<SaveScoreResult>;
   addOrdersFromAttack: (count: number, attackType?: 'combo' | 'fever_delta') => void;
   forceGameOver: () => void;
+  pauseGame: () => void;
+  resumeGame: () => void;
   clearFlash: () => void;
 }
 
@@ -660,8 +662,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     const extra: Ingredient[] = Array.from({ length: count }, () =>
       INGREDIENTS[Math.floor(Math.random() * INGREDIENTS.length)],
     );
+    // 공격으로 추가된 재료에도 일반 주문과 같은 재료당 최소 시간 적용
+    const attackTier = tierFor(get().mode, orderCounter, get().playTime);
     const extraTime =
-      count * BASE_SECONDS_PER_INGREDIENT * tierFor(get().mode, orderCounter, get().playTime).timerMultiplier;
+      count *
+      Math.max(BASE_SECONDS_PER_INGREDIENT * attackTier.timerMultiplier, attackTier.minSecondsPerIngredient);
 
     const newOrders = [...orders];
     newOrders[idx] = {
@@ -676,6 +681,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       attackReceivedCount: count,
       attackReceivedType: attackType,
     });
+  },
+
+  // 일시정지: status가 playing이 아니면 tick/입력이 모두 멈춤 (싱글 전용)
+  pauseGame: () => {
+    if (get().status === 'playing') set({ status: 'paused' });
+  },
+
+  resumeGame: () => {
+    if (get().status === 'paused') set({ status: 'playing' });
   },
 
   forceGameOver: () => {
