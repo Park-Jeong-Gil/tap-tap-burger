@@ -78,23 +78,19 @@ function isIOS(): boolean {
   );
 }
 
-let iosSwitchLabel: HTMLLabelElement | null = null;
-
+// iOS: 숨긴 스위치를 "새로 만들어 켜는" 순간 나는 진동을 이용
+// (같은 스위치를 재사용하면 켜짐/꺼짐이 번갈아 일어나 진동이 나지 않을 수 있음)
 function iosTick() {
-  if (!iosSwitchLabel) {
-    const label = document.createElement('label');
-    label.setAttribute('aria-hidden', 'true');
-    label.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('switch', '');
-    input.tabIndex = -1;
-    label.appendChild(input);
-    document.body.appendChild(label);
-    iosSwitchLabel = label;
-  }
-  iosSwitchLabel.click();
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  label.appendChild(input);
+  document.head.appendChild(label);
+  label.click();
+  label.remove();
 }
 
 let iosTimers: ReturnType<typeof setTimeout>[] = [];
@@ -111,25 +107,34 @@ function playIos(delays: number[]) {
   });
 }
 
-// 손가락이 화면에 닿아 있는 동안 요청된 iOS 진동 → 손을 뗄 때 재생
-let pointerIsDown = false;
+// 손가락이 화면에 닿아 있는 동안 요청된 iOS 진동 → 손을 뗄 때(touchend) 재생
+// iOS는 touchend/click 처리 중일 때만 "사용자 동작"으로 인정해 진동을 허용함
+let touchActive = false;
 let pendingIos: number[] | null = null;
 
+function flushIos() {
+  touchActive = false;
+  if (!pendingIos) return;
+  const delays = pendingIos;
+  pendingIos = null;
+  try {
+    playIos(delays);
+  } catch {
+    // 무시
+  }
+}
+
 if (typeof window !== 'undefined' && isIOS()) {
-  window.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
-  const release = () => {
-    pointerIsDown = false;
-    if (!pendingIos) return;
-    const delays = pendingIos;
-    pendingIos = null;
-    try {
-      playIos(delays);
-    } catch {
-      // 무시
-    }
+  const start = () => {
+    touchActive = true;
   };
-  window.addEventListener('pointerup', release, true);
-  window.addEventListener('pointercancel', release, true);
+  window.addEventListener('touchstart', start, { capture: true, passive: true });
+  window.addEventListener('pointerdown', start, true);
+  window.addEventListener('touchend', flushIos, { capture: true, passive: true });
+  window.addEventListener('touchcancel', flushIos, { capture: true, passive: true });
+  // touch 이벤트가 오지 않는 경우 대비
+  window.addEventListener('pointerup', flushIos, true);
+  window.addEventListener('pointercancel', flushIos, true);
 }
 
 export function haptic(kind: HapticKind) {
@@ -141,7 +146,7 @@ export function haptic(kind: HapticKind) {
     }
     if (!isIOS()) return;
     const delays = IOS_PATTERNS[kind];
-    if (pointerIsDown) {
+    if (touchActive) {
       // 같은 터치 중 여러 번 요청되면 더 강한(횟수 많은) 패턴만 남김
       if (!pendingIos || delays.length >= pendingIos.length) pendingIos = delays;
       return;
