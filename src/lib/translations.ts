@@ -18,6 +18,8 @@ export const translations = {
     // Leaderboard
     loading: "Loading...",
     noRecords: "No records found",
+    leaderboardLoadFailed: "Couldn't load the leaderboard. Check your connection.",
+    retryLoad: "Try again",
     unknown: "Unknown",
     tabSingle: "Single",
     tabCoop: "Co-op",
@@ -196,6 +198,8 @@ export const translations = {
     // Leaderboard
     loading: "로딩 중...",
     noRecords: "기록이 없습니다",
+    leaderboardLoadFailed: "순위를 불러오지 못했어요. 연결 상태를 확인해 주세요.",
+    retryLoad: "다시 시도",
     unknown: "알 수 없음",
     tabSingle: "싱글",
     tabCoop: "협력",

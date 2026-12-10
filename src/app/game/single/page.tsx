@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGameStore } from "@/stores/gameStore";
+import { usePlayerStore } from "@/stores/playerStore";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useGameLoop } from "@/hooks/useGameLoop";
 import HpBar from "@/components/game/HpBar";
@@ -25,6 +26,13 @@ export default function SingleGamePage() {
   const [countingDown, setCountingDown] = useState(true);
   const [shaking, setShaking] = useState(false);
   const shakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 플레이어 세션 로드 — 새로고침/주소로 바로 들어와도 게임 종료 시 점수가 저장되도록
+  // (GameOverScreen은 playerId가 있어야 저장. 다른 페이지를 거치지 않으면 비어 있었음)
+  const initSession = usePlayerStore((s) => s.initSession);
+  useEffect(() => {
+    initSession();
+  }, [initSession]);
 
   // Reset previous game state on page entry (handles restart after back navigation)
   useEffect(() => {

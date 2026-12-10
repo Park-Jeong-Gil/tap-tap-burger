@@ -713,3 +713,19 @@
   background-color: v.$color-primary;
   vertical-align: middle;
 }
+
+// 순위표 불러오기 실패 안내
+.leaderboard-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0 16px;
+  font-family: "Mulmaru", sans-serif;
+  color: v.$color-muted;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}

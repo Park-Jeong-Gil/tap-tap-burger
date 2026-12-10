@@ -27,7 +27,7 @@ import {
   upsertCoopTeamScore,
 } from "@/lib/supabase";
 import { assignCoopKeys } from "@/lib/gameLogic";
-import { HOSTED_ROOM_SESSION_KEY, KEY_MAP, NICKNAME_STORAGE_KEY } from "@/lib/constants";
+import { HOSTED_ROOM_SESSION_KEY, NICKNAME_STORAGE_KEY, resolveKeyAction } from "@/lib/constants";
 import HpBar from "@/components/game/HpBar";
 import ScoreBoard from "@/components/game/ScoreBoard";
 import InputPanel from "@/components/game/InputPanel";
@@ -521,7 +521,7 @@ export default function CoopGamePage() {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
-      const action = KEY_MAP[e.key];
+      const action = resolveKeyAction(e);
       if (!action) return;
 
       const allowedDuringFever =

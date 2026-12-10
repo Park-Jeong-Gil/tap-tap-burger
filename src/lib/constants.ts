@@ -111,6 +111,28 @@ export const KEY_MAP: Record<string, Ingredient | "cancel" | "submit" | "pass"> 
   " ": "submit",
 };
 
+// 한글 입력기 등으로 e.key가 'ㅈ'/'Process'처럼 들어올 때를 대비한 물리 키 위치 매핑
+export const CODE_MAP: Record<string, Ingredient | "cancel" | "submit" | "pass"> = {
+  KeyW: "patty",
+  KeyS: "cheese",
+  KeyA: "veggie",
+  KeyD: "sauce",
+  KeyQ: "onion",
+  KeyE: "tomato",
+  KeyP: "pass",
+  Enter: "submit",
+  NumpadEnter: "submit",
+  Space: "submit",
+  Escape: "cancel",
+  Backspace: "cancel",
+};
+
+// 키 입력 → 게임 동작. 글자(e.key) 기준을 우선하고(키보드 배열이 다른 사용자도 화면 안내와 일치),
+// 매핑이 없으면 물리 키 위치(e.code)로 판별 — 한/영 키가 한글 상태여도 동작
+export function resolveKeyAction(e: Pick<KeyboardEvent, "key" | "code">) {
+  return KEY_MAP[e.key] ?? CODE_MAP[e.code];
+}
+
 // 코업: 모든 가능한 키 (랜덤 배분용)
 export const ALL_COOP_ACTIONS = [
   "patty",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { KEY_MAP } from "@/lib/constants";
+import { resolveKeyAction } from "@/lib/constants";
 import { useGameStore } from "@/stores/gameStore";
 import type { Ingredient } from "@/types";
 
@@ -30,7 +30,7 @@ export function useKeyboard({
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
 
-      const action = KEY_MAP[e.key];
+      const action = resolveKeyAction(e);
       if (!action) return;
 
       // allowedActions 필터 (coop 모드)

@@ -27,6 +27,9 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  // 불러오기 실패: 자동 재시도하지 않고 오류 + 다시 시도 버튼 표시
+  const [loadError, setLoadError] = useState<"initial" | "more" | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -68,6 +71,10 @@ export default function LeaderboardPage() {
           offset,
           error,
         });
+        // 실패 시 자동 재시도 중단 (sentinel 재관찰로 인한 무한 요청 방지)
+        hasMoreRef.current = false;
+        setHasMore(false);
+        setLoadError("more");
       })
       .finally(() => {
         busyRef.current = false;
@@ -112,6 +119,10 @@ export default function LeaderboardPage() {
       .catch((error) => {
         console.error("[leaderboard] failed to load rows", { tab, error });
         setRows([]);
+        // 실패 시 자동 재시도 중단 (sentinel 재관찰로 인한 무한 요청 방지)
+        hasMoreRef.current = false;
+        setHasMore(false);
+        setLoadError("initial");
       })
       .finally(() => {
         busyRef.current = false;
@@ -127,7 +138,19 @@ export default function LeaderboardPage() {
           obs.observe(sentinel);
         }
       });
-  }, [tab]);
+  }, [tab, reloadKey]);
+
+  const retryLoad = () => {
+    if (loadError === "more") {
+      setLoadError(null);
+      hasMoreRef.current = true;
+      setHasMore(true);
+      loadMoreRef.current();
+      return;
+    }
+    setLoadError(null);
+    setReloadKey((k) => k + 1);
+  };
 
   // IntersectionObserver — 마운트 시 한 번만 설정
   // 콜백은 loadMoreRef를 통해 항상 최신 함수를 호출
@@ -185,7 +208,10 @@ export default function LeaderboardPage() {
           <button
             key={mode}
             className={`leaderboard-tab${tab === mode ? " leaderboard-tab--active" : ""}`}
-            onClick={() => setTab(mode)}
+            onClick={() => {
+              setLoadError(null);
+              setTab(mode);
+            }}
           >
             {tabLabel[mode]}
           </button>
@@ -207,7 +233,15 @@ export default function LeaderboardPage() {
 
       {!loading && (
         <div className="leaderboard-table">
-          {rows.length === 0 && (
+          {loadError === "initial" && (
+            <div className="leaderboard-error">
+              <p>{t.leaderboardLoadFailed}</p>
+              <button className="btn btn--ghost" onClick={retryLoad}>
+                {t.retryLoad}
+              </button>
+            </div>
+          )}
+          {rows.length === 0 && loadError !== "initial" && (
             <p
               style={{
                 fontFamily: "Mulmaru",
@@ -258,6 +292,15 @@ export default function LeaderboardPage() {
 
       {/* Sentinel — 항상 DOM에 유지 */}
       <div ref={sentinelRef} style={{ height: "1px" }} />
+
+      {loadError === "more" && (
+        <div className="leaderboard-error">
+          <p>{t.leaderboardLoadFailed}</p>
+          <button className="btn btn--ghost" onClick={retryLoad}>
+            {t.retryLoad}
+          </button>
+        </div>
+      )}
 
       {loadingMore && (
         <p
