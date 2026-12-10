@@ -21,6 +21,11 @@
   }
 }
 
+// 게임 종료 후에는 쌓던 버거를 숨김 (결과 화면 글자와 겹쳐 보였음)
+.burger-stack--hidden {
+  visibility: hidden;
+}
+
 // ─── 카메라 래퍼 (translateY로 버거 상단을 따라가는 역할) ─
 // burger-food의 제출 애니메이션(scale)과 transform이 충돌하지 않도록 분리
 .burger-camera {
@@ -46,6 +51,7 @@
 // ─── 번 이미지 ────────────────────────────────────────
 .burger-bun {
   width: 100%;
+  height: auto;
   display: block;
   image-rendering: pixelated;
   position: relative;
@@ -69,8 +75,7 @@
   width: 100%;
   position: relative;
   z-index: 1;
-  // 위에서 떨어지는 애니메이션 (column-reverse 이므로 재료는 시각적으로 위에서 내려옴)
-  animation: drop-in 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+  // 위에서 떨어지는 모션은 BurgerStack에서 프레임 단위로 직접 적용 (iOS Safari 팔딱임 방지)
 
   &.ingredient-layer--veggie {
     margin-bottom: -32%;
@@ -135,18 +140,6 @@
 }
 
 // ─── 키프레임 ─────────────────────────────────────────
-
-// 재료가 위에서 떨어지는 모션
-@keyframes drop-in {
-  from {
-    transform: translateY(-60px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
 
 // 제출 확정: 살짝 부풀었다가 점으로 소멸
 @keyframes burger-submit {

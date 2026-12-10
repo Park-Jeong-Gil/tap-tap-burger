@@ -38,6 +38,24 @@ const INGREDIENT_IMAGES: Record<string, string> = {
   submit: "/ingredient/bun_top.png",
 };
 
+// 게임 입력 버튼: 손가락이 닿는 순간(pointerdown) 바로 반응
+// - iOS Safari의 click은 손을 뗄 때 발생해 반응이 늦고, 그 사이 쌓기 애니메이션이 생략된 듯 "뚝" 나타났음
+// - 키보드로 버튼을 누른 경우(click.detail === 0)는 click으로 처리
+function pressHandlers(disabled: boolean, onPress: () => void) {
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (disabled || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      // 마우스로 눌러도 버튼에 포커스가 남지 않게 (이후 Space/Enter가 버튼 클릭으로 중복 입력되는 것 방지)
+      if (e.pointerType === "mouse") e.preventDefault();
+      onPress();
+    },
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (disabled || e.detail !== 0) return;
+      onPress();
+    },
+  };
+}
+
 function InputBtn({
   action,
   label,
@@ -59,7 +77,7 @@ function InputBtn({
   return (
     <button
       className={`input-btn ${className}`}
-      onClick={onClick}
+      {...pressHandlers(disabled, onClick)}
       disabled={disabled}
     >
       {icon && <span className="input-btn__img">{icon}</span>}
@@ -184,7 +202,7 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
           {isPlaying && firstOrder && !isFeverActive && (
             <button
               className="ingame__pass-btn"
-              onClick={handlePass}
+              {...pressHandlers(inputBlocked, handlePass)}
               disabled={inputBlocked}
             >
               <span className="ingame__pass-btn__label">{t.passBtn}{isDesktop ? " (P)" : ""}</span>

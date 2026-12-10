@@ -5,15 +5,8 @@ import type { Order, Ingredient } from "@/types";
 import { FEVER_SCORE_PER_STACK } from "@/lib/constants";
 import { FEVER_WARN_SECONDS } from "@/hooks/useGameHaptics";
 import { useLocale } from "@/providers/LocaleProvider";
+import { BUN_BOTTOM_IMAGE, BUN_TOP_IMAGE, INGREDIENT_IMAGE } from "@/lib/ingredientImages";
 
-const INGREDIENT_IMAGES: Record<Ingredient, string> = {
-  patty: "/ingredient/patty.png",
-  cheese: "/ingredient/cheese.png",
-  veggie: "/ingredient/vegetable.png",
-  sauce: "/ingredient/sauce.png",
-  onion: "/ingredient/onion.png",
-  tomato: "/ingredient/tomato.png",
-};
 
 interface OrderPreviewProps {
   order: Order;
@@ -156,7 +149,7 @@ export default function OrderPreview({
           {feverIngredient && (
             <div className="order-preview__fever-target">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={INGREDIENT_IMAGES[feverIngredient]} alt={feverIngredient} />
+              <img src={INGREDIENT_IMAGE[feverIngredient].src} alt={feverIngredient} />
             </div>
           )}
           <p className="order-preview__fever-count">
@@ -170,7 +163,9 @@ export default function OrderPreview({
         <div className="order-preview__food" ref={foodRef}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/ingredient/bun_bottom.png"
+            src={BUN_BOTTOM_IMAGE.src}
+            width={BUN_BOTTOM_IMAGE.width}
+            height={BUN_BOTTOM_IMAGE.height}
             alt="bun-bottom"
             className="order-preview__bun"
           />
@@ -191,7 +186,12 @@ export default function OrderPreview({
                   .join(" ")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={INGREDIENT_IMAGES[ing]} alt={ing} />
+                <img
+                  src={INGREDIENT_IMAGE[ing].src}
+                  width={INGREDIENT_IMAGE[ing].width}
+                  height={INGREDIENT_IMAGE[ing].height}
+                  alt={ing}
+                />
                 {isDone && <span className="order-preview__check">✓</span>}
               </div>
             );
@@ -199,7 +199,9 @@ export default function OrderPreview({
 
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/ingredient/bun_top.png"
+            src={BUN_TOP_IMAGE.src}
+            width={BUN_TOP_IMAGE.width}
+            height={BUN_TOP_IMAGE.height}
             alt="bun-top"
             className="order-preview__bun order-preview__bun--top"
           />

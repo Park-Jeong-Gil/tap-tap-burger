@@ -691,6 +691,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
+  @include m.desktop {
+    max-width: 500px;
+  }
   font-family: v.$font-pixel;
   color: #eaeaea;
 
@@ -1880,51 +1884,153 @@
   }
 }
 
-// 결과 화면: 내 순위 (누르면 순위표에서 내 위치로 이동)
+// 결과 화면: 내 순위 카드 (누르면 순위표에서 내 위치로 이동)
+// [ 내 순위 #30 | 최고 기록 7,000점 ]
+// [        순위표에서 보기 ▶         ]
 .gameover-rank {
+  $gold: #f5c842;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 4px 8px;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
   cursor: pointer;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
+  padding: 0;
   font-family: v.$font-pixel;
   color: #eaeaea;
-  border-radius: 2px;
+  background: rgba(245, 200, 66, 0.08);
+  @include pb.pixel-borders($corner-size: 2, $border-size: 3px, $border-color: $gold);
+  transition: transform 0.08s ease-out, filter 0.08s ease-out;
+
   @include m.mobile {
-    padding: m.vw(8) m.vw(14);
-    font-size: m.vw(15);
+    margin-top: m.vw(6);
   }
   @include m.desktop {
-    padding: 8px 14px;
-    font-size: 17px;
+    margin-top: 6px;
+  }
+
+  &:hover {
+    background: rgba(245, 200, 66, 0.14);
   }
 
   &:active {
-    filter: brightness(0.85);
+    transform: translateY(2px);
+    filter: brightness(0.9);
   }
 
-  &__value {
-    color: v.$color-primary;
-    font-weight: bold;
+  & &__body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    @include m.mobile {
+      gap: m.vw(14);
+      padding: m.vw(12) m.vw(14) m.vw(10);
+    }
+    @include m.desktop {
+      gap: 16px;
+      padding: 14px 16px 12px;
+    }
   }
 
-  &__note {
-    width: 100%;
-    text-align: center;
-    color: #bdbdbd;
-    font-size: 0.75em;
+  & &__main,
+  & &__side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    @include m.mobile {
+      gap: m.vw(4);
+    }
+    @include m.desktop {
+      gap: 4px;
+    }
   }
 
-  &__link {
-    width: 100%;
-    text-align: center;
-    color: #f5c842;
-    font-size: 0.75em;
-    text-decoration: underline;
+  & &__label {
+    color: rgba(245, 200, 66, 0.75);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    @include m.mobile {
+      font-size: m.vw(12);
+    }
+    @include m.desktop {
+      font-size: 13px;
+    }
   }
+
+  // 순위 숫자: 제목처럼 픽셀 외곽선
+  & &__value {
+    color: $gold;
+    line-height: 1;
+    filter: drop-shadow(0 2px 0 #3a2a00) drop-shadow(2px 0 0 #3a2a00)
+      drop-shadow(-2px 0 0 #3a2a00) drop-shadow(0 -2px 0 #3a2a00);
+    @include m.mobile {
+      font-size: m.vw(32);
+    }
+    @include m.desktop {
+      font-size: 36px;
+    }
+  }
+
+  & &__score {
+    color: #fff;
+    line-height: 1.1;
+    white-space: nowrap;
+    @include m.mobile {
+      font-size: m.vw(18);
+    }
+    @include m.desktop {
+      font-size: 20px;
+    }
+  }
+
+  // 가운데 점선 구분선 (픽셀 느낌)
+  & &__divider {
+    align-self: stretch;
+    width: 0;
+    border-left: 2px dashed rgba(245, 200, 66, 0.4);
+  }
+
+  // 하단 띠: 누를 수 있다는 표시
+  & &__link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #2c1f0e;
+    background: $gold;
+    @include m.mobile {
+      gap: m.vw(6);
+      padding: m.vw(7) 0;
+      font-size: m.vw(13);
+    }
+    @include m.desktop {
+      gap: 6px;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+  }
+
+  & &__arrow {
+    color: inherit;
+    font-size: 0.7em;
+    animation: rank-arrow-nudge 0.9s ease-in-out infinite;
+  }
+}
+
+@keyframes rank-arrow-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+// 결과 화면 뒤 게임 화면이 글자와 겹쳐 지저분해 보이지 않도록 흐리게
+.gameover-overlay {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 // 피버 종료 임박: 완성 버튼 강조 (깜빡임 + 확대)

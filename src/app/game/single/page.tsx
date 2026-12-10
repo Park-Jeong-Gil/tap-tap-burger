@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/stores/gameStore";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -44,9 +44,16 @@ export default function SingleGamePage() {
     initSession();
   }, [initSession]);
 
-  // Reset previous game state on page entry (handles restart after back navigation)
-  useEffect(() => {
+  // 페이지 진입 시 이전 게임 상태 초기화 (게임오버 → 순위표 → 뒤로가기 등으로 다시 들어온 경우)
+  // 화면을 그리기 전(layout effect)에 초기화하고, 그 전까지는 게임 화면을 렌더하지 않는다.
+  // (이전에는 지난 판의 gameover 상태로 한 번 그려져 게임오버 화면이 잠깐 마운트되며 점수 저장이 다시 실행되고,
+  //  카운트다운 딤 아래로 지난 판 HP/점수가 비쳤음)
+  const [entered, setEntered] = useState(false);
+  useLayoutEffect(() => {
     resetGame();
+    // 의도적: 첫 페인트 전에 초기화가 끝났음을 표시해 지난 판 화면이 보이지 않게 함
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEntered(true);
   }, [resetGame]);
 
   const handleCountdownComplete = useCallback(() => {
@@ -116,10 +123,13 @@ export default function SingleGamePage() {
     shakeTimer.current = setTimeout(() => setShaking(false), 400);
   }, [timeoutFlashCount]);
 
-  useGameLoop();
+  // 카운트다운(시작/재개) 중에는 시간이 절대 흐르지 않도록 루프를 멈춘다
+  useGameLoop(entered && !countingDown && !resuming);
   useDocumentClass("is-ingame");
   useGameHaptics();
   useKeyboard({ enabled: status === "playing" });
+
+  if (!entered) return <div className="ingame" />;
 
   return (
     <div className={`ingame${shaking ? " ingame--shake" : ""}`}>

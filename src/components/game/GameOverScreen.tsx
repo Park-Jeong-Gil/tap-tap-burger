@@ -194,16 +194,28 @@ export default function GameOverScreen({
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 24 }}
           >
-            <span className="gameover-rank__label">
-              {mode === 'coop' ? t.myTeamRank : t.myRank}
-            </span>
-            <span className="gameover-rank__value">#{myRank.rank.toLocaleString()}</span>
-            {myRank.score !== score && (
-              <span className="gameover-rank__note">
-                {fmt(t.rankBasedOnBest, myRank.score.toLocaleString())}
+            <span className="gameover-rank__body">
+              <span className="gameover-rank__main">
+                <span className="gameover-rank__label">
+                  {mode === 'coop' ? t.myTeamRank : t.myRank}
+                </span>
+                <span className="gameover-rank__value">#{myRank.rank.toLocaleString()}</span>
               </span>
-            )}
-            <span className="gameover-rank__link">{t.viewOnLeaderboard} ›</span>
+              <span className="gameover-rank__divider" aria-hidden="true" />
+              <span className="gameover-rank__side">
+                <span className="gameover-rank__label">
+                  {myRank.score !== score ? t.rankBestScore : t.rankThisScore}
+                </span>
+                <span className="gameover-rank__score">
+                  {myRank.score.toLocaleString()}
+                  {t.pointsUnit}
+                </span>
+              </span>
+            </span>
+            <span className="gameover-rank__link">
+              {t.viewOnLeaderboard}
+              <span className="gameover-rank__arrow" aria-hidden="true">▶</span>
+            </span>
           </motion.button>
         )}
       </motion.div>
