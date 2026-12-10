@@ -142,6 +142,11 @@ export default function CoopGamePage() {
     };
   }, []);
 
+  // 새 방 페이지는 항상 깨끗한 게임 상태에서 시작 (이전 판의 잔여 상태가 남아 있으면 초기화)
+  useEffect(() => {
+    if (useGameStore.getState().status !== "idle") useGameStore.getState().resetGame();
+  }, []);
+
   useEffect(() => {
     initSession();
   }, [initSession]);
@@ -323,11 +328,14 @@ export default function CoopGamePage() {
   }, [roomStatus, gameStatus, countdownDone, expired]);
 
   // 카운트다운 종료 → 호스트만 로컬 게임 시작 (게스트는 첫 스냅샷 수신 시 playing으로 전환)
+  // roomStatus/leaving 조건 필수: "다시 하기"로 이동하며 store를 초기화하는 순간
+  // 이전 판 페이지(countdownDone=true)가 이 effect로 새 게임을 몰래 시작해 버리는 문제 방지
   useEffect(() => {
+    if (leavingRef.current || roomStatus !== "playing") return;
     if (countdownDone && role === "host" && gameStatus === "idle") {
       startLocalGame("coop");
     }
-  }, [countdownDone, role, gameStatus, startLocalGame]);
+  }, [countdownDone, role, gameStatus, roomStatus, startLocalGame]);
 
   // 카운트다운 후에도 게임이 시작되지 않으면(호스트 이탈 등) 종료 처리
   useEffect(() => {

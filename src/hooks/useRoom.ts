@@ -259,6 +259,8 @@ export function useCoopRoom({
         if (typeof snap?.seq !== 'number' || snap.seq <= lastSnapshotSeqRef.current) return;
         // 이미 종료된 게임(연결 끊김 처리 등)을 늦게 도착한 스냅샷이 되살리지 않도록
         if (useGameStore.getState().status === 'gameover') return;
+        // 대기실로 돌아간 상태(다시 하기 이동 중 등)에서는 이전 판 스냅샷 무시
+        if (useRoomStore.getState().roomStatus === 'waiting') return;
         lastSnapshotSeqRef.current = snap.seq;
 
         const now = Date.now();

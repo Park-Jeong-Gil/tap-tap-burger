@@ -100,13 +100,18 @@ export default function InputPanel({ allowedActions, dispatch }: InputPanelProps
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  const [inputBlocked, setInputBlocked] = useState(false);
+  // 주문 전환 직후 입력 잠금 (ORDER_REFRESH_DELAY_MS)
+  // 잠금 여부를 "현재 inputLockedAt" 기준으로 파생 — 잠금 중에 게임이 초기화(inputLockedAt=0)되면 즉시 해제된다.
+  // (이전 구현은 잠금 타이머가 초기화로 취소되면 버튼이 다음 주문 시간 초과까지 계속 비활성화됐음:
+  //  시간 초과로 게임오버 직후 빠르게 '다시 시작'을 누르면 발생)
+  const [expiredLockAt, setExpiredLockAt] = useState(0);
   useEffect(() => {
     if (inputLockedAt === 0) return;
-    setInputBlocked(true);
-    const t = setTimeout(() => setInputBlocked(false), ORDER_REFRESH_DELAY_MS);
+    const remaining = Math.max(0, ORDER_REFRESH_DELAY_MS - (Date.now() - inputLockedAt));
+    const t = setTimeout(() => setExpiredLockAt(inputLockedAt), remaining);
     return () => clearTimeout(t);
   }, [inputLockedAt]);
+  const inputBlocked = inputLockedAt > 0 && expiredLockAt !== inputLockedAt;
 
   const isAllowed = (action: string) => {
     if (isFeverActive) {

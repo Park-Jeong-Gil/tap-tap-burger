@@ -317,6 +317,11 @@ export default function VersusGamePage() {
     };
   }, []);
 
+  // 새 방 페이지는 항상 깨끗한 게임 상태에서 시작 (이전 판의 잔여 상태가 남아 있으면 초기화)
+  useEffect(() => {
+    if (useGameStore.getState().status !== "idle") useGameStore.getState().resetGame();
+  }, []);
+
   useEffect(() => {
     initSession();
   }, [initSession]);
