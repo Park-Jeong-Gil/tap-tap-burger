@@ -20,6 +20,10 @@ export const translations = {
     noRecords: "No records found",
     leaderboardLoadFailed: "Couldn't load the leaderboard. Check your connection.",
     retryLoad: "Try again",
+    myRank: "MY RANK",
+    leaderboardTitle: "LEADERBOARD",
+    myTeamRank: "MY BEST TEAM",
+    goToMyRank: "Go to my rank",
     unknown: "Unknown",
     tabSingle: "Single",
     tabCoop: "Co-op",
@@ -124,7 +128,7 @@ export const translations = {
     // Order preview
     feverTime: "FEVER TIME!",
     orderPrefix: "ORDER",
-    feverInstructions: "Stack as many as you can before time runs out!",
+    feverInstructions: "Stack as many as you can, then SERVE before time runs out!",
     stacked: "Stacked",
     expected: "Expected",
     // Input buttons
@@ -168,7 +172,7 @@ export const translations = {
     htpCombo10: "10+ Combo",
     htpFever: "🔥 FEVER",
     htpFeverDesc:
-      "Every 5 successes triggers FEVER! Tap the highlighted ingredient for 6 seconds to stack points.",
+      "Every 5 successes triggers FEVER! Tap the highlighted ingredient to stack, then press SERVE within 6 seconds — each stack gives +50 points and +1 HP. If time runs out, you get nothing.",
     htpHp: "❤️ HP",
     htpCorrectSubmit: "Correct Submit",
     htpComboSubmit: "Combo Submit",
@@ -200,6 +204,10 @@ export const translations = {
     noRecords: "기록이 없습니다",
     leaderboardLoadFailed: "순위를 불러오지 못했어요. 연결 상태를 확인해 주세요.",
     retryLoad: "다시 시도",
+    myRank: "내 순위",
+    leaderboardTitle: "순위표",
+    myTeamRank: "우리 팀 최고 순위",
+    goToMyRank: "내 순위로 이동",
     unknown: "알 수 없음",
     tabSingle: "싱글",
     tabCoop: "협력",
@@ -304,7 +312,7 @@ export const translations = {
     // Order preview
     feverTime: "피버 타임!",
     orderPrefix: "주문서",
-    feverInstructions: "시간 내에 가장 많이 쌓아서 완성하세요!",
+    feverInstructions: "최대한 많이 쌓고 시간 안에 완성을 누르세요!",
     stacked: "현재 적재",
     expected: "예상 점수",
     // Input buttons
@@ -348,7 +356,7 @@ export const translations = {
     htpCombo10: "10콤보+",
     htpFever: "🔥 피버",
     htpFeverDesc:
-      "5번 성공마다 피버 돌입! 6초간 지정 재료를 계속 눌러 점수를 쌓으세요.",
+      "5번 성공마다 피버 돌입! 6초 안에 지정 재료를 쌓고 완성을 누르세요. 한 개당 +50점, HP +1. 시간이 지나면 점수를 받지 못해요.",
     htpHp: "❤️ HP",
     htpCorrectSubmit: "올바른 제출",
     htpComboSubmit: "콤보 제출",

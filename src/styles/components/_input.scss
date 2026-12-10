@@ -21,7 +21,8 @@
   );
 
   @include m.mobile {
-    font-size: m.vw(14);
+    // iOS Safari는 16px 미만 입력창에 포커스하면 화면을 자동 확대함 → 최소 16px
+    font-size: max(16px, #{m.vw(14)});
     padding: m.vw(10) m.vw(12);
   }
 

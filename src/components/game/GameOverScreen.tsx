@@ -59,7 +59,7 @@ export default function GameOverScreen({
         return;
       }
 
-      if (first.reason === 'skipped_zero_multi' || first.reason === 'skipped_coop_team_mode') {
+      if (first.reason === 'skipped_zero' || first.reason === 'skipped_coop_team_mode') {
         return;
       }
 

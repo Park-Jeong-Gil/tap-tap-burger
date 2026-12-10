@@ -99,6 +99,11 @@ export default function RoomLobby({
                   onKeyDown={(e) => e.key === "Enter" && canReady && onReady()}
                   placeholder={t.nicknamePlaceholder}
                   maxLength={12}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                 />
               </div>
             )}

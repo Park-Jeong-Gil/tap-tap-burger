@@ -95,7 +95,7 @@ export interface GameState {
 export interface SaveScoreResult {
   saved: boolean;
   isNewRecord: boolean;
-  reason: 'saved' | 'skipped_zero_multi' | 'skipped_coop_team_mode' | 'error';
+  reason: 'saved' | 'skipped_zero' | 'skipped_coop_team_mode' | 'error';
   errorMessage?: string;
 }
 
@@ -364,7 +364,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         lastWasFeverClear: true,
         inputLockedAt: Date.now(),
         pendingFeverOrder: next.nextPendingFeverOrder,
-        nextFeverClearTarget,
+        // 피버 클리어는 다음 피버까지의 횟수에 포함하지 않음 → 정확히 일반 주문 5번 성공마다 피버
+        nextFeverClearTarget: nextFeverClearTarget + 1,
         feverCycleCounter: next.nextFeverCycleCounter,
         lastFeverResultCount: feverStack,
         lastFeverResultCycle: feverCycle,
@@ -417,7 +418,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       maxIngredients: maxIng,
       tier: tierFor(mode, orderCounter, get().playTime),
     });
-    const newOrders = [...remaining, next.order];
+    // 피버는 5번째 성공 직후 바로 시작 (대기열 뒤에 붙이면 2주문 늦게 시작돼 "5번마다" 규칙과 어긋남)
+    const newOrders =
+      next.order.type === 'fever' ? [next.order, ...remaining] : [...remaining, next.order];
     const feverState = getActiveFeverState(newOrders, []);
 
     set({
@@ -601,12 +604,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
     }
 
-    // 멀티 모드 0점 기록은 리더보드에 남기지 않음 (상대 이탈로 인한 0점 승리 포함)
-    if (mode !== 'single' && score <= 0) {
+    // 0점 기록은 리더보드에 남기지 않음 (첫 판 0점에 '신기록' 표시되는 문제 포함)
+    if (score <= 0) {
       return {
         saved: false,
         isNewRecord: false,
-        reason: 'skipped_zero_multi',
+        reason: 'skipped_zero',
       };
     }
 

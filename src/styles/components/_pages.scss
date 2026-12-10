@@ -644,7 +644,7 @@
   min-width: 0;
   text-overflow: ellipsis;
   @include m.mobile {
-    font-size: m.vw(12);
+    font-size: 16px; // iOS Safari 자동 확대 방지 (16px 미만이면 포커스 시 확대)
   }
   @include m.desktop {
     font-size: 13px;
@@ -727,5 +727,81 @@
 
   p {
     margin: 0;
+  }
+}
+
+// ─── 내 순위 바 (화면 하단 고정, 누르면 내 행으로 이동) ──
+.leaderboard-mybar {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 5;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  cursor: pointer;
+  border: none;
+  font-family: v.$font-pixel;
+  color: v.$color-surface;
+  background-color: v.$color-primary;
+  text-align: left;
+  @include pb.pixel-borders(
+    $corner-size: 1,
+    $border-size: 2px,
+    $border-color: v.$color-border
+  );
+  @include m.mobile {
+    gap: m.vw(10);
+    padding: m.vw(10) m.vw(12);
+    margin-top: m.vw(12);
+    font-size: m.vw(13);
+  }
+  @include m.desktop {
+    gap: 10px;
+    padding: 10px 12px;
+    margin-top: 12px;
+    font-size: 16px;
+  }
+
+  &:active {
+    filter: brightness(0.9);
+  }
+
+  &:disabled {
+    cursor: wait;
+  }
+
+  &__label {
+    opacity: 0.9;
+  }
+
+  &__rank {
+    font-weight: bold;
+  }
+
+  &__score {
+    text-align: right;
+  }
+
+  &__go {
+    white-space: nowrap;
+    opacity: 0.95;
+  }
+}
+
+// 내 순위로 이동했을 때 행 강조
+.leaderboard-row--flash {
+  animation: leaderboard-row-flash 0.6s ease-in-out 3;
+}
+
+@keyframes leaderboard-row-flash {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+  50% {
+    transform: scale(1.03);
+    filter: brightness(1.15) drop-shadow(0 0 6px rgba(232, 136, 26, 0.8));
   }
 }

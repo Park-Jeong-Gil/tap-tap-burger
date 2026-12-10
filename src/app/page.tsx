@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useLocale } from "@/providers/LocaleProvider";
@@ -14,6 +14,8 @@ export default function MainPage() {
     usePlayerStore();
   const [showHtp, setShowHtp] = useState(false);
   const [inputValue, setInputValue] = useState("");
+  // 사용자가 직접 입력하기 시작했으면 서버에서 받아온 닉네임으로 덮어쓰지 않음 (첫 로딩이 느릴 때)
+  const editedRef = useRef(false);
 
   useEffect(() => {
     initSession();
@@ -36,7 +38,7 @@ export default function MainPage() {
   }, [initSession]);
 
   useEffect(() => {
-    if (isInitialized) setInputValue(nickname);
+    if (isInitialized && !editedRef.current) setInputValue(nickname);
   }, [isInitialized, nickname]);
 
   const handleNicknameBlur = () => {
@@ -73,10 +75,18 @@ export default function MainPage() {
           id="nickname"
           className="input"
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={(e) => {
+            editedRef.current = true;
+            setInputValue(e.target.value);
+          }}
           onBlur={handleNicknameBlur}
           placeholder={t.nicknamePlaceholder}
           maxLength={12}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="done"
         />
       </div>
 

@@ -141,7 +141,8 @@ export function getClearJudgement(
 ): 'perfect' | 'good' | 'clear' {
   const progress = timeLimit > 0 ? elapsed / timeLimit : 1;
   if (progress <= 0.45) return 'perfect';
-  if (progress <= 0.75) return 'good';
+  // 'good'은 콤보 유지 구간(65%)과 일치 — 콤보가 끊기는 클리어에 GOOD이 뜨지 않도록
+  if (progress < 0.65) return 'good';
   return 'clear';
 }
 

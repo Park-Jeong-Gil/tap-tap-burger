@@ -174,6 +174,8 @@ export async function getLeaderboard(mode: string, from = 0, to = 9) {
       .from('coop_team_scores')
       .select('id, score, max_combo, player1_id, player2_id')
       .order('score', { ascending: false })
+      .order('created_at', { ascending: true }) // 동점이면 먼저 기록한 순 (내 순위 계산과 일치)
+      .order('id', { ascending: true })
       .range(from, to);
 
     if (error) throw error;
@@ -249,6 +251,8 @@ export async function getLeaderboard(mode: string, from = 0, to = 9) {
     .select('id, score, max_combo, created_at, players(id, nickname)')
     .eq('mode', mode)
     .order('score', { ascending: false })
+    .order('created_at', { ascending: true }) // 동점이면 먼저 기록한 순 (내 순위 계산과 일치)
+      .order('id', { ascending: true })
     .range(from, to);
 
   if (error) throw error;
@@ -269,6 +273,61 @@ export async function getLeaderboard(mode: string, from = 0, to = 9) {
   });
 
   return rows as unknown as LeaderboardRow[];
+}
+
+// ─── 내 순위 (리더보드 앵커용) ───────────────────────
+// 리더보드 목록과 같은 정렬(점수 내림차순 → 먼저 기록한 순 → id) 기준의 위치를 계산한다.
+// coop은 내가 속한 팀 중 최고 기록 기준.
+export type MyLeaderboardEntry = {
+  rank: number; // 1부터 시작하는 목록 위치
+  score: number;
+  max_combo: number;
+  rowId: string; // 목록 행 id (scores.id 또는 coop_team_scores.id)
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function getMyLeaderboardEntry(
+  mode: string,
+  playerId: string,
+): Promise<MyLeaderboardEntry | null> {
+  if (!UUID_RE.test(playerId)) return null;
+  const isCoop = mode === 'coop';
+  const table = isCoop ? 'coop_team_scores' : 'scores';
+
+  let mineQuery = supabase.from(table).select('id, score, max_combo, created_at');
+  mineQuery = isCoop
+    ? mineQuery.or(`player1_id.eq.${playerId},player2_id.eq.${playerId}`)
+    : mineQuery.eq('mode', mode).eq('player_id', playerId);
+  const { data: mine, error } = await mineQuery
+    .order('score', { ascending: false })
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!mine) return null;
+
+  const row = mine as { id: string; score: number; max_combo: number; created_at: string };
+  const countWhere = () => {
+    const q = supabase.from(table).select('id', { count: 'exact', head: true });
+    return isCoop ? q : q.eq('mode', mode);
+  };
+  const [higher, tiedEarlier, tiedSameTime] = await Promise.all([
+    countWhere().gt('score', row.score),
+    countWhere().eq('score', row.score).lt('created_at', row.created_at),
+    countWhere().eq('score', row.score).eq('created_at', row.created_at).lt('id', row.id),
+  ]);
+  if (higher.error) throw higher.error;
+  if (tiedEarlier.error) throw tiedEarlier.error;
+  if (tiedSameTime.error) throw tiedSameTime.error;
+
+  return {
+    rank: (higher.count ?? 0) + (tiedEarlier.count ?? 0) + (tiedSameTime.count ?? 0) + 1,
+    score: row.score,
+    max_combo: row.max_combo,
+    rowId: row.id,
+  };
 }
 
 // ─── Room ─────────────────────────────────────────────

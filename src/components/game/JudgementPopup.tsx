@@ -19,6 +19,10 @@ export default function JudgementPopup() {
   const lastComboOnSubmit = useGameStore((s) => s.lastComboOnSubmit);
   const lastClearJudgement = useGameStore((s) => s.lastClearJudgement);
   const timeoutFlashCount = useGameStore((s) => s.timeoutFlashCount);
+  // 제출마다 증가 — 같은 판정(예: 연속 MISS)이 이어져도 팝업을 다시 띄우기 위해 사용
+  const submitSeq = useGameStore((s) => s.submitSeq);
+  // 피버 클리어는 FeverResultPopup이 표시 — 판정 팝업과 겹치지 않도록 제외
+  const lastWasFeverClear = useGameStore((s) => s.lastWasFeverClear);
 
   const [visible, setVisible] = useState(false);
   const [uid, setUid] = useState(0);
@@ -35,14 +39,14 @@ export default function JudgementPopup() {
 
   useEffect(() => {
     if (submitFlash === "correct") {
-      if (lastComboOnSubmit >= 1) return;
+      if (lastComboOnSubmit >= 1 || lastWasFeverClear) return;
       trigger(lastClearJudgement ?? "clear");
       return;
     }
     if (submitFlash === "wrong") {
       trigger("miss");
     }
-  }, [submitFlash, lastComboOnSubmit, lastClearJudgement, trigger]);
+  }, [submitFlash, submitSeq, lastComboOnSubmit, lastClearJudgement, lastWasFeverClear, trigger]);
 
   useEffect(() => {
     if (timeoutFlashCount === 0) return;

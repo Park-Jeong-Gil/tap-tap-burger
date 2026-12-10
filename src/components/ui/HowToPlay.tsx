@@ -12,7 +12,7 @@ export default function HowToPlay({ onClose }: HowToPlayProps) {
   return (
     <div className="htp-modal" onClick={onClose}>
       <div className="htp-content" onClick={(e) => e.stopPropagation()}>
-        <h2 className="htp-title">HOW TO PLAY</h2>
+        <h2 className="htp-title">{t.btnHowToPlay}</h2>
 
         <div className="htp-section">
           <p className="htp-section__title">{t.htpObjective}</p>

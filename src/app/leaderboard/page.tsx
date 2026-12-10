@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getLeaderboard } from "@/lib/supabase";
+import { getLeaderboard, getMyLeaderboardEntry, type MyLeaderboardEntry } from "@/lib/supabase";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useLocale } from "@/providers/LocaleProvider";
 import type { GameMode } from "@/types";
@@ -21,6 +21,7 @@ const PAGE_SIZE = 10;
 export default function LeaderboardPage() {
   const router = useRouter();
   const playerId = usePlayerStore((s) => s.playerId);
+  const initSession = usePlayerStore((s) => s.initSession);
   const { t, locale } = useLocale();
   const [tab, setTab] = useState<TabMode>("single");
   const [rows, setRows] = useState<LeaderEntry[]>([]);
@@ -30,6 +31,9 @@ export default function LeaderboardPage() {
   // 불러오기 실패: 자동 재시도하지 않고 오류 + 다시 시도 버튼 표시
   const [loadError, setLoadError] = useState<"initial" | "more" | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // 내 순위 (현재 탭에 기록이 있을 때만)
+  const [myEntry, setMyEntry] = useState<{ tab: TabMode; entry: MyLeaderboardEntry } | null>(null);
+  const [jumping, setJumping] = useState(false);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -39,22 +43,99 @@ export default function LeaderboardPage() {
   const hasMoreRef = useRef(true);
   const offsetRef = useRef(0);
   const tabRef = useRef<TabMode>(tab);
+  // 탭 전환/재시도마다 증가 — 이전 요청의 늦은 응답이 현재 탭 목록을 덮어쓰지 않도록
+  const requestGenRef = useRef(0);
 
   // loadMoreRef always points to the latest loadMore closure
   const loadMoreRef = useRef<() => void>(() => {});
 
   useEffect(() => { tabRef.current = tab; }, [tab]);
 
+  // 주소로 바로 들어와도 내 기록 표시/강조가 되도록 플레이어 세션 로드
+  useEffect(() => {
+    initSession();
+  }, [initSession]);
+
+  // 현재 탭의 내 순위 조회 (탭을 빠르게 바꿔도 이전 탭 결과가 덮어쓰지 않도록 무시 플래그)
+  useEffect(() => {
+    if (!playerId) return;
+    let ignore = false;
+    getMyLeaderboardEntry(tab, playerId)
+      .then((entry) => {
+        if (!ignore) setMyEntry(entry ? { tab, entry } : null);
+      })
+      .catch((error) => {
+        console.error("[leaderboard] failed to load my rank", { tab, error });
+        if (!ignore) setMyEntry(null);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [tab, playerId, reloadKey]);
+
+  const mine = myEntry && myEntry.tab === tab ? myEntry.entry : null;
+
+  // 내 순위 행으로 이동: 아직 안 불러온 위치면 그 위치까지 한 번에 불러온 뒤 스크롤 + 강조
+  const jumpToMine = async () => {
+    if (!mine || jumping) return;
+    const targetIndex = mine.rank - 1;
+    let fetchGen: number | null = null; // 이 함수가 목록 요청을 했을 때의 세대
+    setJumping(true);
+    try {
+      if (offsetRef.current <= targetIndex && hasMoreRef.current) {
+        while (busyRef.current) await new Promise((r) => setTimeout(r, 50));
+        busyRef.current = true;
+        const from = offsetRef.current;
+        const to = targetIndex + PAGE_SIZE - 1;
+        const gen = requestGenRef.current;
+        fetchGen = gen;
+        const data = await getLeaderboard(tab, from, to);
+        if (gen !== requestGenRef.current) return;
+        const entries = (data as unknown as LeaderEntry[]) ?? [];
+        setRows((prev) => {
+          const updated = [...prev, ...entries];
+          offsetRef.current = updated.length;
+          return updated;
+        });
+        const more = entries.length === to - from + 1;
+        hasMoreRef.current = more;
+        setHasMore(more);
+      }
+      // 렌더 반영 후 스크롤
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const el =
+            document.getElementById(`lb-row-${mine.rowId}`) ??
+            document.querySelectorAll<HTMLElement>(".leaderboard-row")[targetIndex];
+          if (!el) return;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.remove("leaderboard-row--flash");
+          void el.offsetWidth; // 애니메이션 재시작
+          el.classList.add("leaderboard-row--flash");
+          setTimeout(() => el.classList.remove("leaderboard-row--flash"), 1800);
+        }),
+      );
+    } catch (error) {
+      console.error("[leaderboard] failed to jump to my rank", { tab, error });
+    } finally {
+      // 탭이 바뀌었으면 새 탭의 요청 상태는 건드리지 않음
+      if (fetchGen !== null && fetchGen === requestGenRef.current) busyRef.current = false;
+      setJumping(false);
+    }
+  };
+
   // Defined each render so it captures up-to-date state/refs
   const loadMore = () => {
     if (busyRef.current || !hasMoreRef.current) return;
 
     const offset = offsetRef.current;
+    const gen = requestGenRef.current;
     busyRef.current = true;
     setLoadingMore(true);
 
     getLeaderboard(tabRef.current, offset, offset + PAGE_SIZE - 1)
       .then((data) => {
+        if (gen !== requestGenRef.current) return; // 이미 다른 탭으로 바뀜
         const entries = (data as unknown as LeaderEntry[]) ?? [];
         setRows((prev) => {
           const updated = [...prev, ...entries];
@@ -66,6 +147,7 @@ export default function LeaderboardPage() {
         hasMoreRef.current = more;
       })
       .catch((error) => {
+        if (gen !== requestGenRef.current) return;
         console.error("[leaderboard] failed to load more rows", {
           tab: tabRef.current,
           offset,
@@ -77,6 +159,7 @@ export default function LeaderboardPage() {
         setLoadError("more");
       })
       .finally(() => {
+        if (gen !== requestGenRef.current) return; // 새 탭의 요청 상태는 건드리지 않음
         busyRef.current = false;
         setLoadingMore(false);
 
@@ -100,6 +183,8 @@ export default function LeaderboardPage() {
   // Tab change: reset state and load first page
   useEffect(() => {
     // Reset all mutable state before new fetch
+    requestGenRef.current += 1;
+    const gen = requestGenRef.current;
     busyRef.current = true;
     offsetRef.current = 0;
     hasMoreRef.current = true;
@@ -109,6 +194,7 @@ export default function LeaderboardPage() {
 
     getLeaderboard(tab, 0, PAGE_SIZE - 1)
       .then((data) => {
+        if (gen !== requestGenRef.current) return;
         const entries = (data as unknown as LeaderEntry[]) ?? [];
         setRows(entries);
         offsetRef.current = entries.length;
@@ -117,6 +203,7 @@ export default function LeaderboardPage() {
         hasMoreRef.current = more;
       })
       .catch((error) => {
+        if (gen !== requestGenRef.current) return;
         console.error("[leaderboard] failed to load rows", { tab, error });
         setRows([]);
         // 실패 시 자동 재시도 중단 (sentinel 재관찰로 인한 무한 요청 방지)
@@ -125,6 +212,7 @@ export default function LeaderboardPage() {
         setLoadError("initial");
       })
       .finally(() => {
+        if (gen !== requestGenRef.current) return;
         busyRef.current = false;
         setLoading(false);
 
@@ -193,7 +281,7 @@ export default function LeaderboardPage() {
   return (
     <div className="leaderboard-page">
       <div className="leaderboard-header">
-        <h1>LEADERBOARD</h1>
+        <h1>{t.leaderboardTitle}</h1>
         <button
           className="btn btn--ghost"
           onClick={() => router.push("/")}
@@ -264,6 +352,7 @@ export default function LeaderboardPage() {
             return (
               <div
                 key={row.id}
+                id={`lb-row-${row.id}`}
                 className={[
                   "leaderboard-row",
                   rankClass(i),
@@ -314,6 +403,27 @@ export default function LeaderboardPage() {
         >
           {t.loading}
         </p>
+      )}
+
+      {mine && !loading && (
+        <button
+          type="button"
+          className="leaderboard-mybar"
+          onClick={jumpToMine}
+          disabled={jumping}
+          aria-label={t.goToMyRank}
+        >
+          <span className="leaderboard-mybar__label">
+            {tab === "coop" ? t.myTeamRank : t.myRank}
+          </span>
+          <span className="leaderboard-mybar__rank">#{mine.rank.toLocaleString()}</span>
+          <span className="leaderboard-mybar__score">
+            {locale === "ko"
+              ? `${mine.score.toLocaleString()}${t.scoreUnit}`
+              : `${mine.score.toLocaleString()} ${t.scoreUnit}`}
+          </span>
+          <span className="leaderboard-mybar__go">{jumping ? t.loading : `${t.goToMyRank} ›`}</span>
+        </button>
       )}
 
       {!hasMore && rows.length > 0 && !loadingMore && !loading && (

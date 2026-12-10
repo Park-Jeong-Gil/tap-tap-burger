@@ -1864,3 +1864,18 @@
   margin: 0;
   text-align: center;
 }
+
+// 결과 화면: 낮은 화면(가로 모드 등)에서 내용이 넘쳐도 스크롤로 버튼까지 닿도록
+// (justify-content: center + overflow는 위쪽이 잘리므로 margin:auto로 안전하게 가운데 정렬)
+.gameover-overlay {
+  overflow-y: auto;
+  justify-content: flex-start;
+
+  > :first-child {
+    margin-top: auto;
+  }
+
+  > :last-child {
+    margin-bottom: auto;
+  }
+}

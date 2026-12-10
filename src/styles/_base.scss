@@ -52,3 +52,37 @@ img {
   margin: 0 auto;
   position: relative;
 }
+
+// ─────────────────────────────────────────
+// 모바일 터치 대응 (특히 iOS Safari)
+// ─────────────────────────────────────────
+html {
+  // 빠른 연타 시 더블탭 확대 방지 (핀치 확대는 유지)
+  touch-action: manipulation;
+  // 가로 회전 시 글자 크기 자동 조정 방지
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+// 게임 화면: 연타 중 텍스트 선택 / 이미지 길게 누르기 메뉴(이미지 저장 등) / 드래그 방지
+.ingame {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+
+  img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+// 게임 중에는 당겨서 새로고침 / 바운스 스크롤 방지
+html:has(.ingame),
+html:has(.ingame) body {
+  overscroll-behavior: none;
+}
