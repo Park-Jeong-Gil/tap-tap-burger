@@ -37,43 +37,76 @@ export default function OrderPreview({
       ? `${remaining.toFixed(1)}s`
       : `${Math.ceil(remaining)}s`;
 
-  // 재료가 바뀔 때마다 food가 ingame__order-col 영역을 넘으면 너비를 줄여서 축소
-  // ingame__order-col은 flex:1 in wrapper → definite height → 측정 기준으로 사용 가능
-  // 화면 크기 변경(회전/창 크기 조절) 시에도 다시 계산 — 이전 축소값이 남아 극소화되는 문제 방지
+  // 주문서 버거가 카드 영역(ingame__order-col) 높이를 넘으면 맞춰 줄인다.
+  // 1) 먼저 재료 사이 간격을 좁혀서(--stack-squeeze) 버거 폭을 최대한 유지
+  // 2) 그래도 넘치면 버거 전체 폭을 줄인다
+  // 측정은 transform(등장 애니메이션 scale 0.84)의 영향을 받지 않는 레이아웃 값(offsetTop/clientHeight)으로 한다.
+  // 이미지 로드 완료 / 카드 영역 크기 변경 / 화면 크기 변경 시 다시 계산.
   useEffect(() => {
     const fit = () => {
       const container = containerRef.current;
       const food = foodRef.current;
       if (!container || !food) return;
+      const col = container.closest<HTMLElement>(".ingame__order-col");
+      if (!col) return;
 
       food.style.width = "100%";
       food.style.margin = "";
+      food.style.setProperty("--stack-squeeze", "0");
 
-      const orderCol = container.closest(".ingame__order-col");
-      if (!orderCol) return;
-
-      const columnBottom = orderCol.getBoundingClientRect().bottom;
-      const foodTop = food.getBoundingClientRect().top;
-      const availableH = columnBottom - foodTop;
-      const naturalH = food.scrollHeight;
-
-      if (naturalH > availableH && availableH > 0) {
-        const scale = availableH / naturalH;
-        food.style.width = `${scale * 100}%`;
-        food.style.margin = "0 auto";
+      let top = 0;
+      let el: HTMLElement | null = food;
+      while (el && el !== col) {
+        top += el.offsetTop;
+        el = el.offsetParent as HTMLElement | null;
       }
+      if (el !== col) {
+        // offsetParent 체인이 col에 닿지 않는 경우(레이아웃 변경 등) 대비
+        top = food.getBoundingClientRect().top - col.getBoundingClientRect().top;
+      }
+      // 카드(order-preview)의 버거 아래 여백·테두리까지 col 안에 들어가야 테두리가 잘리지 않음
+      const card = food.offsetParent as HTMLElement | null;
+      const bottomInset = card ? Math.max(0, card.offsetHeight - (food.offsetTop + food.offsetHeight)) : 0;
+      const available = col.clientHeight - top - bottomInset;
+      if (available <= 0) return;
+
+      const natural = food.scrollHeight;
+      if (natural <= available) return;
+
+      // 1단계: 재료 간격 좁히기 (높이는 squeeze 값에 비례해 줄어듦)
+      food.style.setProperty("--stack-squeeze", "1");
+      const squeezed = food.scrollHeight;
+      if (squeezed <= available && natural > squeezed) {
+        const amount = (natural - available) / (natural - squeezed);
+        food.style.setProperty("--stack-squeeze", String(Math.min(1, Math.max(0, amount))));
+        return;
+      }
+
+      // 2단계: 최대로 좁혀도 넘치면 폭을 줄여서 맞춤 (재료 margin %가 폭 기준이라 높이도 비례 축소)
+      const scale = available / squeezed;
+      food.style.width = `${scale * 100}%`;
+      food.style.margin = "0 auto";
     };
 
-    fit();
     let frame = 0;
-    const onResize = () => {
+    const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(fit);
     };
-    window.addEventListener("resize", onResize);
+
+    fit();
+    const food = foodRef.current;
+    food?.addEventListener("load", schedule, true); // 이미지 로드 후 실제 높이로 재계산
+    window.addEventListener("resize", schedule);
+    const col = containerRef.current?.closest<HTMLElement>(".ingame__order-col");
+    const observer = col && typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (col && observer) observer.observe(col);
+
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", onResize);
+      food?.removeEventListener("load", schedule, true);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
     };
   }, [order.ingredients, order.type]);
 
